@@ -8,7 +8,7 @@ import vm from 'node:vm';
 const at = p => fileURLToPath(new URL(p, import.meta.url));
 const ctx = {}; ctx.window = ctx; vm.createContext(ctx);
 for (const f of ['../js/game.js', '../data/events.js', '../data/endings.js']) vm.runInContext(readFileSync(at(f), 'utf8'), ctx);
-const { createEngine, CARDS, LENGTHS, STAGES, STAT_KEYS, FOCUS_STAGE, STATES, SIMILAR, assets, netWorth, readResultCode, makeClassCode, readClassCode, roll } = ctx.LifeGame;
+const { createEngine, CARDS, LENGTHS, STAGES, STAT_KEYS, FOCUS_STAGE, STATES, SIMILAR, GENDERS, SERVICE_KEYS, assets, netWorth, readResultCode, makeClassCode, readClassCode, roll } = ctx.LifeGame;
 const eng = createEngine({ events: ctx.GAME_EVENTS, jobs: ctx.GAME_JOBS, flags: ctx.GAME_FLAGS, endings: ctx.GAME_ENDINGS, version: ctx.GAME_EVENTS_VERSION });
 const N = Number(process.argv[2]) || 40;
 
@@ -39,7 +39,7 @@ const count = {}, bad = [], rows = [], usedEvents = new Set(), usedChoices = new
 
 for (const length of Object.keys(LENGTHS)) for (const [style, score] of Object.entries(STYLES)) for (let n = 0; n < N; n++) {
   const seed = `sim-${length}-${style}-${n}`, r = t => roll(seed + t);
-  let S = eng.newGame({ seed, length, cards: { region: pickOne(ids('region'), r('r')), family: pickOne(ids('family'), r('f')), talent: pickOne(ids('talent'), r('t')) } });
+  let S = eng.newGame({ seed, length, cards: { region: pickOne(ids('region'), r('r')), family: pickOne(ids('family'), r('f')), talent: pickOne(ids('talent'), r('t')), gender: r('g') < 0.5 ? 'gender_m' : 'gender_f' } });
   let guard = 0, low = 99, minMoney = 0, read = 0, pages = 1, states = new Set(), similarHits = 0;
   while (S.phase !== 'end' && guard++ < 300) {
     if (S.phase === 'focus') { // 階段開始：選生活重心
@@ -52,7 +52,7 @@ for (const length of Object.keys(LENGTHS)) for (const [style, score] of Object.e
     const ev = eng.byId.get(S.cur.id);
     if (!S.focus || S.age < STAGES[S.focus.stage].from || S.age > STAGES[S.focus.stage].to) bad.push(`${seed} ${S.age} 歲的題目沒有對應的生活重心`);
     const last = S.history.length ? eng.byId.get(S.history[S.history.length - 1].id) : null;
-    if (last && ctx.LifeGame.similarity(last, ev) > SIMILAR) similarHits++;
+    if (last && !ev.follow && ctx.LifeGame.similarity(last, ev) > SIMILAR) similarHits++;
     for (const h of S.history) if (h.id === ev.id && S.age - h.age < 8) bad.push(`${seed} ${ev.id} 太快重複`);
     read += ev.title.length + ev.text.length + ev.choices.reduce((a, c) => a + c.text.length, 0); pages += 2;
     const open = ev.choices.map((c, i) => i).filter(i => eng.isOpen(S, ev, i));
@@ -70,9 +70,20 @@ for (const length of Object.keys(LENGTHS)) for (const [style, score] of Object.e
   }
   if (S.phase !== 'end') { bad.push(seed + ' 沒有走到結局'); continue; }
   for (const L of S.ledgers) { // 帳要對得起來：開始＋每一項收支＝結束
-    const total = ['income', 'living', 'home', 'family', 'cover', 'medical', 'loan', 'interest', 'invest', 'study', 'aid', 'event'].reduce((a, k) => a + L[k], L.start);
+    const total = ['income', 'living', 'home', 'family', 'cover', 'medical', 'loan', 'interest', 'invest', 'study', 'aid', 'event', 'gift'].reduce((a, k) => a + L[k], L.start);
     if (Math.abs(total - L.end) > 1) bad.push(`${seed} 第 ${L.stage + 1} 階段收支對不上：${total.toFixed(1)} / ${L.end}`);
   }
+  for (const L of S.ledgers) { // 家裡的帳與學雜費也要對得起來
+    if (Math.abs(L.fam_start + L.fam_in - L.fam_after - L.fam_school - L.fam_gift - L.fam_end) > 0.5) bad.push(`${seed} 第 ${L.stage + 1} 階段家裡的教育儲蓄對不上`);
+    if (Math.abs(L.tui_fam + L.tui_loan + L.tui_self - L.tui_sum) > 0.5) bad.push(`${seed} 第 ${L.stage + 1} 階段學雜費對不上`);
+  }
+  const male = 'gender_m' in S.flags, duty = S.history.filter(h => SERVICE_KEYS.includes(eng.byId.get(h.id).milestone)), work1 = S.history.find(h => eng.byId.get(h.id).milestone === 'first_job');
+  if (male !== ('served' in S.flags) || (male ? duty.length < 2 : duty.length)) bad.push(`${seed} 兵役不正確（${male ? '男' : '女'}，${duty.length} 題）`);
+  if (male && duty.some(h => h.age !== S.service.age)) bad.push(seed + ' 兵役題目不在服役那一年');
+  if (male && work1 && 'edu_university' in S.flags && work1.age !== S.service.age + 1) bad.push(`${seed} 退伍後才開始工作的年齡不對（${work1.age}）`);
+  if (S.history.some(h => (h.id === 'event_168' && h.age !== 65))) bad.push(seed + ' 退休題不在 65 歲');
+  if ('job_retired' in S.flags && S.flags.job_retired < 65) bad.push(seed + ' 65 歲以前就退休');
+  if (S.loans.some(l => l.study)) bad.push(seed + ' 學貸到最後還沒還完');
   const code = readResultCode(S.result.code);
   if (!code || eng.endings[code.ending].id !== S.result.ending || code.length !== length) bad.push(seed + ' 結局代碼讀不回來');
   if (S.focusLog.length !== STAGES.length) bad.push(seed + ' 生活重心不是 8 次');
@@ -100,7 +111,7 @@ console.log(`曾經負債 ${rows.filter(r => r.minMoney < -0.5).length} 人；�
 console.log('曾出現的狀態：' + Object.keys(STATES).map(f => `${STATES[f].name} ${((stateCount[f] || 0) / rows.length * 100).toFixed(1)}%`).join('、'));
 console.log('家庭背景（淨資產中位數／六項平均的中位數）：' + CARDS.family.map(c => `${c.name} ${Math.round(pct(families[c.id].map(x => x.worth), .5))}／${pct(families[c.id].map(x => x.mean), .5).toFixed(0)}`).join('、'));
 for (const l of Object.keys(LENGTHS)) console.log(`${LENGTHS[l].name}：開始後共 ${pct(screens[l], .5)} 個畫面，約 ${Math.round(pct(chars[l], .5))} 字；以每分鐘讀 350 字、每題想 5 秒估計，約 ${Math.round(pct(chars[l], .5) / 350 + LENGTHS[l].total * 5 / 60)} 分鐘`);
-console.log(`相似事件緊接出現：${rows.reduce((a, r) => a + r.similarHits, 0)} 次`);
+console.log(`相似事件緊接出現（不算刻意接續的題目）：${rows.reduce((a, r) => a + r.similarHits, 0)} 次`);
 // 投資報酬校準：500 組、每組 40 年
 const years = Array.from({ length: 500 }, (_, i) => { let v = 1, down = 0; for (let y = 25; y < 65; y++) { const m = eng.market({ seed: 'mk' + i }, y); v *= 1 + m; if (m < 0) down++; } return { a: (Math.pow(v, 1 / 40) - 1) * 100, down }; });
 console.log(`投資 40 年的年化報酬：10% ${pct(years.map(y => y.a), .1).toFixed(1)}%｜中位 ${pct(years.map(y => y.a), .5).toFixed(1)}%｜90% ${pct(years.map(y => y.a), .9).toFixed(1)}%；平均有 ${(years.reduce((a, y) => a + y.down, 0) / 500).toFixed(0)} 年下跌`);
@@ -109,8 +120,35 @@ const total = eng.events.reduce((a, e) => a + e.choices.length, 0);
 console.log(`出現過的事件 ${usedEvents.size}/${eng.events.length}；選過的選項 ${usedChoices.size}/${total}`);
 const miss = eng.events.filter(e => !usedEvents.has(e.id)).map(e => e.id); if (miss.length) console.log('  沒出現：' + miss.join(', '));
 
+/* 路線對照：同一批種子、同樣隨意選，只固定其中一個決定，看差距是不是合理。
+   pick 用標記指出要選哪一個選項；19 歲看當時的狀態，最後看結局。 */
+function route(want, gender, n = 160) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const seed = `route-${i}`, r = t => roll(seed + t), ever = new Set();
+    const S = eng.newGame({ seed, length: 'standard', cards: { region: pickOne(ids('region'), r('r')), family: pickOne(ids('family'), r('f')), talent: pickOne(ids('talent'), r('t')), gender: gender || (r('g') < 0.5 ? 'gender_m' : 'gender_f') } });
+    let at19 = null;
+    while (S.phase !== 'end') {
+      if (!at19 && S.age >= 16) at19 = Object.assign({}, S.stats, { fam: S.home.save });
+      if (S.phase === 'focus') { eng.setFocus(S, pickOne(Object.keys(FOCUS_STAGE[S.cur.stage]), r('f' + S.cur.stage))); continue; }
+      const ev = eng.byId.get(S.cur.id), open = ev.choices.map((c, k) => k).filter(k => eng.isOpen(S, ev, k));
+      const own = open.find(k => (ev.choices[k].flagsAdd || []).some(f => want.includes(f)));
+      const hit = own != null ? own : open.find(k => [ev.choices[k], ...ev.choices[k].probability || []].some(o => (o.flagsAdd || []).some(f => want.includes(f))));
+      eng.choose(S, hit != null ? hit : pickOne(open, r(ev.id))); for (const f in S.flags) ever.add(f); eng.next(S);
+    }
+    if (want.length && !want.every(f => ever.has(f))) continue; // 沒有真的走上這條路（例如公立沒錄取）
+    out.push({ worth: netWorth(S), mean: STAT_KEYS.reduce((a, k) => a + S.stats[k], 0) / 6, at19, warm: !eng.endings.find(e => e.id === S.result.ending).hard, kinds: S.result.ending, work: S.work.years });
+  }
+  return out;
+}
+const showRoutes = (title, list) => { console.log(title); for (const [name, want, gender] of list) { const o = route(want, gender), m = f => pct(o.map(f), .5); console.log(`  ${name.padEnd(8, '　')} ${o.length} 人｜淨資產中位 ${Math.round(m(x => x.worth))}｜工作 ${m(x => x.work)} 年｜六項平均 ${m(x => x.mean).toFixed(0)}｜正面結局 ${Math.round(o.filter(x => x.warm).length / o.length * 100)}%（${new Set(o.map(x => x.kinds)).size} 種）｜16 歲：學習 ${m(x => x.at19.skill).toFixed(0)} 健康 ${m(x => x.at19.health).toFixed(0)} 快樂 ${m(x => x.at19.happy).toFixed(0)} 人際 ${m(x => x.at19.social).toFixed(0)} 家裡儲蓄 ${m(x => x.at19.fam).toFixed(0)}`); if (o.length && o.filter(x => x.warm).length / o.length < 0.6) bad.push(`路線「${name}」很難走到好結局`); } };
+showRoutes('課後安排（國小＋國中）', [['補習', ['after_cram', 'after_cram2']], ['安親＋晚自習', ['after_club', 'after_night2']], ['課後照顧＋晚自習', ['after_care', 'after_night2']], ['自己安排', ['after_free', 'after_self2']]]);
+showRoutes('性別', [['男生', [], 'gender_m'], ['女生', [], 'gender_f']]);
+showRoutes('大專公私立', [['公立', ['study_uni', 'uni_public']], ['私立', ['study_uni', 'uni_private']]]);
+showRoutes('就學方式', [['家裡負擔', ['study_tech', 'way_family']], ['學貸', ['study_tech', 'way_loan']], ['半工半讀', ['study_tech', 'way_work']], ['進修部', ['study_tech', 'way_night']]]);
+
 // 班級代碼測試：代碼相同時，起點、共同題與運氣相同；不同代碼題目不同
-const code = makeClassCode('standard', { region: 'region_south', family: null, talent: null }, 601), info = readClassCode(code), other = readClassCode(makeClassCode('standard', {}, 602));
+const code = makeClassCode('standard', { region: 'region_south', family: null, talent: null, gender: 'gender_m' }, 601), info = readClassCode(code), other = readClassCode(makeClassCode('standard', {}, 602));
 const play = (c, f) => { const S = eng.newGame({ seed: c.seed, length: c.length, cards: c.cards }); while (S.phase !== 'end') { if (S.phase === 'focus') { const k = Object.keys(FOCUS_STAGE[S.cur.stage]); eng.setFocus(S, k[f % k.length]); continue; } const ev = eng.byId.get(S.cur.id); const o = eng.orderOf(S, ev).filter(i => eng.isOpen(S, ev, i)); eng.choose(S, o[f % o.length]); eng.next(S); } return S; };
 const order = S => S.history.map(h => h.id);
 const a = play(info, 0), b = play(readClassCode(code.toLowerCase().replace('-', ' ')), 0), c = play(other, 0), d = play(info, 1);
@@ -119,7 +157,7 @@ if (order(a).join() !== order(b).join() || assets(a) !== assets(b)) bad.push('�
 if (order(a).join() === order(c).join()) bad.push('不同代碼的題目相同');
 const shared = S => S.slots.filter(s => s.kind === 'shared').map(s => s.id).join();
 if (shared(a) !== shared(d)) bad.push('相同代碼的共同題不同');
-if (info.cards.region !== 'region_south' || readClassCode(code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A'))) bad.push('班級代碼檢查碼沒有作用');
+if (info.cards.gender !== 'gender_m' || info.cards.region !== 'region_south' || readClassCode(code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A'))) bad.push('班級代碼檢查碼沒有作用');
 const spots = [0, 0, 0, 0]; for (const ev of eng.events) spots[eng.orderOf({ seed: 'x' }, ev).indexOf(0)]++;
 console.log(`班級代碼 ${code}：同代碼同選擇 ${same(a, b)}/55 題相同；同代碼但選擇與重心不同 ${same(a, d)}/55；不同代碼 ${same(a, c)}/55`);
 console.log(`選項打亂後，原本第一個選項落在第 1～4 位的次數：${spots.join('、')}`);

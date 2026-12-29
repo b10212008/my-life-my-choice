@@ -9,8 +9,8 @@
 
   /* ============================== 第一部分：引擎 ============================== */
 
-  const GAME_VERSION = '2.0.0';
-  const SAVE_FORMAT = 2;
+  const GAME_VERSION = '3.0.0';
+  const SAVE_FORMAT = 3;
   const LAST_AGE = 85;
   const REPEAT_GAP = 8; // once:false 的事件至少隔幾年才會再出現
   const RELIEF_MAX = 2; // 一生最多可以做幾次債務協商
@@ -41,23 +41,49 @@
 
   // 每種長度在八個階段各有幾題
   const LENGTHS = {
-    quick: { name: '快速版', total: 30, time: '約 10～12 分鐘', per: [7, 4, 3, 2, 5, 4, 2, 3] },
+    quick: { name: '快速版', total: 30, time: '約 10～12 分鐘', per: [6, 4, 3, 3, 5, 4, 2, 3] },
     standard: { name: '期末標準版', total: 55, time: '約 18～22 分鐘', per: [12, 7, 6, 4, 9, 8, 5, 4] },
     full: { name: '完整版', total: 80, time: '25～35 分鐘', per: [16, 10, 9, 6, 13, 12, 8, 6] }
   };
 
   // 人生里程碑：不管哪種長度都一定會遇到。事件用 milestone 欄位對應 key。
   const MILESTONES = [
+    { key: 'after_school', age: 8, order: 0 },
+    { key: 'after_junior', age: 13, order: 0 },
     { key: 'hs_choice', age: 15, order: 9 },
+    { key: 'hs_type', age: 16, order: 0 },
     { key: 'after_hs', age: 18, order: 9 },
+    { key: 'uni_type', age: 18, order: 10 },
     { key: 'major', age: 19, order: 0 },
+    { key: 'study_money', age: 19, order: 1 },
     { key: 'first_job', age: 23, order: 0 },
     { key: 'partner', age: 28, order: 5 },
     { key: 'child', age: 32, order: 5 },
     { key: 'home', age: 38, order: 5 },
-    { key: 'retire', age: 64, order: 5 },
+    { key: 'retire', age: 65, order: 5 },
     { key: 'final', age: 85, order: 9 }
   ];
+  // 只有男生會遇到，求學結束後才由引擎排進時間軸（見 arrangeService）
+  const SERVICE_KEYS = ['service_start', 'service_duty', 'service_skill'];
+
+  /* 放學後的安排：國小選一次（8～12 歲）、國中選一次（13～15 歲）。
+     cost 是一年的費用（萬元），由家裡付；year 是每一年的影響。都是教學估計。 */
+  const ROUTINES = {
+    after_cram: { name: '補習班', cost: 7, year: { skill: 1.5, happy: -0.8, health: -0.6, social: -0.3 } },
+    after_club: { name: '安親班', cost: 5, year: { skill: 0.8, social: 0.2, happy: -0.2, health: -0.1 } },
+    after_care: { name: '學校課後照顧', cost: 1.5, aid: true, year: { skill: 0.5, social: 0.7, happy: 0.1, health: -0.1 } },
+    after_free: { name: '自己安排', cost: 0, self: true, year: { happy: 0.7, health: 0.7, skill: -0.2 } },
+    after_cram2: { name: '會考補習', cost: 8, year: { skill: 1.8, happy: -1, health: -0.9, social: -0.4 } },
+    after_night2: { name: '學校晚自習', cost: 0.6, aid: true, year: { skill: 1, social: 0.4, health: -0.5, happy: -0.2 } },
+    after_self2: { name: '自己讀', cost: 0, self: true, year: { happy: 0.6, health: 0.6, skill: 0 } }
+  };
+  /* 每學期自己要付的學雜費（萬元），是扣掉免學費、私立大專減免以後的教學估計區間。
+     gross 是還沒扣補助的大約金額，只用來說明。實際金額每年、每校、每科都不同。 */
+  const TUITION = {
+    hs_public: { net: [0.3, 0.5], gross: '0.6～1', name: '公立高中職' }, hs_private: { net: [1.2, 2], gross: '2.5～4', name: '私立高中職' },
+    uni_public: { net: [2.5, 3], gross: '2.5～3', name: '公立大專' }, uni_private: { net: [3.3, 3.8], gross: '5～5.5', name: '私立大專' }
+  };
+  const GENDERS = { gender_m: '男生', gender_f: '女生' };
 
   /* 生活重心：每個階段選一次，效果平均分散在這個階段的每一年。
      total 是整個階段累積的變化；選了以後會得到 focus_xxx 標記，事件可以用它當條件。 */
@@ -101,14 +127,14 @@
       { id: 'region_east', name: '東部或離島', pro: '有山有海，從小在戶外活動', con: '看醫生和升學常常要出遠門', effects: { health: 5, skill: -2 }, rent: 9 }
     ],
     family: [
-      { id: 'family_dual', name: '雙薪家庭', pro: '爸媽都在工作，會跟你分享職場的事', con: '平日相處時間短，常要自己安排', effects: { skill: 3, literacy: 2, social: -3 }, money: 1, tuition: -2 },
-      { id: 'family_shop', name: '家裡開小店', pro: '從小看大人做生意、招呼客人', con: '假日常要幫忙，玩的時間少', effects: { finance: 4, social: 2, happy: -3 }, money: 0.8, tuition: -2.5 },
-      { id: 'family_three', name: '三代同堂', pro: '家裡熱鬧，總有人陪你說話', con: '意見很多，不容易有自己的空間', effects: { social: 6, skill: -2, happy: -1 }, money: 0.8, tuition: -2.5 },
-      { id: 'family_farm', name: '務農家庭', pro: '親近土地，身體好，懂得看天氣', con: '收成要看天，農忙時全家都很累', effects: { health: 5, finance: 2, skill: -2, literacy: -1 }, money: 0.6, tuition: -2.5 },
-      { id: 'family_public', name: '公務員家庭', pro: '作息和收入穩定，做事有計畫', con: '規矩比較多，冒險的機會少', effects: { finance: 3, literacy: 2, happy: -2 }, money: 1, tuition: -2 },
-      { id: 'family_single', name: '單親家庭', pro: '你和家人很有默契，也很會照顧自己', con: '一個大人要忙很多事，時間要精打細算', effects: { finance: 3, social: 3, skill: 1, happy: -3 }, money: 0.6, tuition: -2.5 },
-      { id: 'family_new', name: '新住民家庭', pro: '聽得懂兩種語言，知道世界很大', con: '有時要幫忙翻譯，或向別人解釋自己的文化', effects: { literacy: 4, skill: 2, social: -2 }, money: 0.6, tuition: -2.5 },
-      { id: 'family_grand', name: '由祖父母照顧', pro: '有滿滿的陪伴和老故事', con: '功課和新科技常要自己摸索', effects: { social: 4, happy: 3, literacy: -3 }, money: 0.6, tuition: -2.5 }
+      { id: 'family_dual', name: '雙薪家庭', pro: '爸媽都在工作，會跟你分享職場的事', con: '平日相處時間短，常要自己安排', effects: { skill: 3, literacy: 2, social: -3 }, money: 1, home: 5 },
+      { id: 'family_shop', name: '家裡開小店', pro: '從小看大人做生意、招呼客人', con: '假日常要幫忙，玩的時間少', effects: { finance: 4, social: 2, happy: -3 }, money: 0.8, home: 4.6 },
+      { id: 'family_three', name: '三代同堂', pro: '家裡熱鬧，總有人陪你說話', con: '意見很多，不容易有自己的空間', effects: { social: 6, skill: -2, happy: -1 }, money: 0.8, home: 4.6 },
+      { id: 'family_farm', name: '務農家庭', pro: '親近土地，身體好，懂得看天氣', con: '收成要看天，農忙時全家都很累', effects: { health: 5, finance: 2, skill: -2, literacy: -1 }, money: 0.6, home: 4.3 },
+      { id: 'family_public', name: '公務員家庭', pro: '作息和收入穩定，做事有計畫', con: '規矩比較多，冒險的機會少', effects: { finance: 3, literacy: 2, happy: -2 }, money: 1, home: 5 },
+      { id: 'family_single', name: '單親家庭', pro: '你和家人很有默契，也很會照顧自己', con: '一個大人要忙很多事，時間要精打細算', effects: { finance: 3, social: 3, skill: 1, happy: -3 }, money: 0.6, home: 4 },
+      { id: 'family_new', name: '新住民家庭', pro: '聽得懂兩種語言，知道世界很大', con: '有時要幫忙翻譯，或向別人解釋自己的文化', effects: { literacy: 4, skill: 2, social: -2 }, money: 0.6, home: 4.4 },
+      { id: 'family_grand', name: '由祖父母照顧', pro: '有滿滿的陪伴和老故事', con: '功課和新科技常要自己摸索', effects: { social: 4, happy: 3, literacy: -3 }, money: 0.6, home: 4 }
     ],
     talent: [
       { id: 'talent_sport', name: '運動', pro: '體力好，學動作很快', con: '要你久坐讀書比較難熬', effects: { health: 6, skill: -2 } },
@@ -121,10 +147,11 @@
   };
 
   // 這些開頭的標記同時只會有一個，例如換工作時舊職業會自動移除
-  const EXCLUSIVE = ['focus_', 'job_', 'edu_', 'home_', 'track_', 'study_', 'major_'];
+  const EXCLUSIVE = ['after_', 'way_', 'focus_', 'job_', 'edu_', 'home_', 'track_', 'study_', 'major_'];
 
   // 引擎自己會給的標記（檢查工具用）
-  const ENGINE_FLAGS = ['edu_university', 'edu_tech', 'edu_training', 'edu_highschool', 'edu_vocational', 'job_retired', 'home_parents', 'hospitalized', 'separated']
+  const ENGINE_FLAGS = ['edu_university', 'edu_tech', 'edu_training', 'edu_highschool', 'edu_vocational', 'job_retired', 'home_parents', 'hospitalized', 'separated', 'served', 'loan_done']
+    .concat(Object.keys(GENDERS))
     .concat(Object.keys(STATES), Object.keys(FOCUS).map(k => 'focus_' + k))
     .concat(...Object.values(CARDS).map(list => list.map(c => c.id)));
 
@@ -241,7 +268,7 @@
     if (typeof ev.once !== 'boolean') out.push('once 必須是 true 或 false');
     if (!('conditions' in ev)) out.push('缺少 conditions（沒有條件請寫 {}）');
     checkCondition(ev.conditions, 'conditions', out);
-    if (ev.milestone != null && !MILESTONES.some(m => m.key === ev.milestone)) out.push(`milestone「${ev.milestone}」不存在`);
+    if (ev.milestone != null && !MILESTONES.some(m => m.key === ev.milestone) && !SERVICE_KEYS.includes(ev.milestone)) out.push(`milestone「${ev.milestone}」不存在`);
     if (!Array.isArray(ev.choices) || ev.choices.length < 2 || ev.choices.length > 4) {
       out.push('choices 必須有 2～4 個選項');
       return out;
@@ -330,15 +357,17 @@
     let at = 0; return sizes.map(n => parseInt(bits.slice(at, at += n), 2));
   }
   // 班級代碼：長度、三張起始卡（0＝由代碼決定）、亂數種子。卡片清單只能往後加，舊代碼才不會改變意思。
-  const CLASS_BITS = [2, 3, 4, 4, 17], KINDS = ['region', 'family', 'talent'];
+  const CLASS_BITS = [2, 3, 4, 4, 2, 15], OLD_CLASS_BITS = [2, 3, 4, 4, 17], KINDS = ['region', 'family', 'talent'];
   function makeClassCode(length, cards, seed) {
-    return packCode([[Object.keys(LENGTHS).indexOf(length), 2]].concat(KINDS.map((k, i) => [CARDS[k].findIndex(c => c.id === cards[k]) + 1, CLASS_BITS[i + 1]]), [[seed % 131072, 17]]), 'class');
+    return packCode([[Object.keys(LENGTHS).indexOf(length), 2]].concat(KINDS.map((k, i) => [CARDS[k].findIndex(c => c.id === cards[k]) + 1, CLASS_BITS[i + 1]]), [[Object.keys(GENDERS).indexOf(cards.gender) + 1, 2], [seed % 32768, 15]]), 'class3');
   }
   function readClassCode(text) {
-    const v = unpackCode(text, CLASS_BITS, 'class');
-    if (!v || !Object.keys(LENGTHS)[v[0]] || KINDS.some((k, i) => v[i + 1] > CARDS[k].length)) return null;
-    const seed = 'class-' + v[4], cards = {}, fixed = {};
+    let v = unpackCode(text, CLASS_BITS, 'class3');
+    if (!v) { v = unpackCode(text, OLD_CLASS_BITS, 'class'); if (v) v = [v[0], v[1], v[2], v[3], 0, v[4]]; } // 2.0 版的代碼
+    if (!v || !Object.keys(LENGTHS)[v[0]] || v[4] > 2 || KINDS.some((k, i) => v[i + 1] > CARDS[k].length)) return null;
+    const seed = 'class-' + v[5], cards = {}, fixed = {};
     KINDS.forEach((k, i) => { fixed[k] = v[i + 1] > 0; cards[k] = (v[i + 1] ? CARDS[k][v[i + 1] - 1] : CARDS[k][Math.floor(roll(seed + k) * CARDS[k].length)]).id; });
+    fixed.gender = v[4] > 0; cards.gender = Object.keys(GENDERS)[v[4] ? v[4] - 1 : roll(seed + 'gender') < 0.5 ? 0 : 1];
     const t = String(text).toUpperCase().replace(/[^A-Z0-9]/g, '');
     return { code: t.slice(0, 4) + '-' + t.slice(4), length: Object.keys(LENGTHS)[v[0]], cards, fixed, seed };
   }
@@ -413,7 +442,7 @@
         stats: { health: 62, skill: 36, literacy: 28, social: 50, happy: 62, finance: 24 }, healthCap: 100,
         acc: { cash: 0, save: 0, invest: 0, debt: 0 }, house: 0, reliefUsed: 0, hospital: 0, lifeEnd: LAST_AGE, track: {}, focus: null, focusLog: [],
         age: 0, flags: {}, sources: {}, seen: {}, history: [], delayed: [], loans: [],
-        work: { years: 0, jobYears: 0, earned: 0 }, ledger: emptyLedger(0), ledgers: [], i: 0, phase: 'focus', cur: null
+        work: { years: 0, jobYears: 0, earned: 0 }, home: { save: 10 }, service: null, ledger: emptyLedger(0), ledgers: [], i: 0, phase: 'focus', cur: null
       };
       for (const kind of ['region', 'family', 'talent']) {
         const card = CARDS[kind].find(c => c.id === opt.cards[kind]);
@@ -421,15 +450,19 @@
         S.acc.cash += card.money || 0;
         S.flags[card.id] = 0;
       }
-      S.ledger.start = assets(S);
+      const gender = GENDERS[opt.cards.gender] ? opt.cards.gender : roll(S.seed + 'gender') < 0.5 ? 'gender_m' : 'gender_f';
+      S.cards = Object.assign({}, opt.cards, { gender }); S.flags[gender] = 0;
+      S.ledger = emptyLedger(assets(S), S.home.save);
       S.slots = plan(S.seed, S.length);
       prepare(S);
       return S;
     }
 
     /* ---------- 時間前進：每年結算一次 ---------- */
-    const FLOWS = ['income', 'living', 'home', 'family', 'cover', 'medical', 'loan', 'interest', 'invest', 'study', 'aid', 'event'];
-    function emptyLedger(start) { const L = { start }; for (const k of FLOWS) L[k] = 0; return L; }
+    const FLOWS = ['income', 'living', 'home', 'family', 'cover', 'medical', 'loan', 'interest', 'invest', 'study', 'aid', 'event', 'gift'];
+    // 家裡的帳另外記：fam_in 存下的錢、fam_after 課後安排、fam_school 學雜費；tui_ 開頭是學雜費由誰付
+    const FAMILY = ['fam_in', 'fam_after', 'fam_school', 'fam_gift', 'tui_sum', 'tui_fam', 'tui_loan', 'tui_self'];
+    function emptyLedger(start, fam) { const L = { start, fam_start: fam || 0 }; for (const k of FLOWS.concat(FAMILY)) L[k] = 0; return L; }
 
     // 花錢：先用現金，不夠用存款補，再不夠才變成負債；欠到上限就由社會救助幫忙
     function spend(S, amount, why) {
@@ -449,43 +482,100 @@
       if (S.stats.health < 30) pay *= 0.85; // 身體不好，請假變多
       if (has(S, 'burnout')) pay *= 0.6;
       if (has(S, 'isolated')) pay *= 0.9;
+      if (has(S, 'parttime_exp') && S.work.years < 5) pay *= 1.05; // 打工經驗讓求職比較順利
+      if (has(S, 'case_record')) pay *= 0.88; // 酒駕案件影響工作
+      if (has(S, 'license_lost') && job.id === 'job_driver') pay *= 0.6;
       if (S.focus && FOCUS[S.focus.key].income) pay *= 1 + FOCUS[S.focus.key].income;
       return pay;
     }
+    const pensionOf = S => 8 + (S.work.years ? S.work.earned / S.work.years : 0) * 0.011 * Math.min(S.work.years, 40);
     // 這一年的投資漲跌，同種子的人相同。平均約 5%，但每年差很多，也會連續下跌
     function market(S, year) {
       const n = roll(`${S.seed}|market|${year}|a`) + roll(`${S.seed}|market|${year}|b`) + roll(`${S.seed}|market|${year}|c`) - 1.5;
       return clamp(0.05 + n * 0.26, -0.32, 0.32);
     }
 
+    const familyCard = S => CARDS.family.find(c => has(S, c.id)) || CARDS.family[0];
+    const gradAge = S => has(S, 'way_night') && (has(S, 'study_uni') || has(S, 'study_tech')) ? 24 : 23; // 進修部晚一年畢業
+    const studying = (S, y) => (has(S, 'study_uni') || has(S, 'study_tech')) && y < gradAge(S);
+    const schoolOf = (S, y) => y >= 16 && y <= 18 ? (has(S, 'hs_private') ? 'hs_private' : 'hs_public') : studying(S, y) && y >= 19 ? (has(S, 'uni_private') ? 'uni_private' : 'uni_public') : null;
+    // 每學期自付的學雜費：同一個種子固定，進修部比較低
+    function semesterFee(S, key) {
+      const [lo, hi] = TUITION[key].net;
+      return round1((lo + (hi - lo) * roll(S.seed + '|fee|' + key)) * (key.startsWith('uni') && has(S, 'way_night') ? 0.8 : 1));
+    }
+    const routineOf = S => { const k = Object.keys(S.flags).find(f => ROUTINES[f]); return k ? ROUTINES[k] : null; };
+    // 課後照顧與晚自習：家裡手頭很緊時可以申請減免
+    const routineCost = (S, c) => c.aid && S.home.save < 15 ? 0 : c.cost;
+    function borrowForSchool(S, v) {
+      let l = S.loans.find(x => x.study && !x.payment);
+      if (!l) { l = { name: '就學貸款', study: true, amount: 0, left: 0, rate: 0.8, years: 99, payment: 0 }; S.loans.push(l); }
+      l.amount = round1(l.amount + v); l.left = round1(l.left + v);
+    }
+    // 這幾題會決定當年的費用，所以那一年等選完才結算
+    const FEE_KEYS = ['after_school', 'after_junior', 'hs_type', 'study_money'];
+    // 家裡每年存一點錢，再付課後安排和學雜費。付不完的學雜費才由孩子打工或借學貸。
+    function familyYear(S, y, notes) {
+      if (y <= 22 || studying(S, y)) { const v = familyCard(S).home; S.home.save += v; S.ledger.fam_in += v; }
+      if (S.slots.slice(S.i).some(s => FEE_KEYS.includes(s.key) && s.age === y)) S.feeDue = y;
+      else payFees(S, y, notes);
+    }
+    function payFees(S, y, notes) {
+      const L = S.ledger, H = S.home;
+      S.feeDue = null;
+      const c = y >= 8 && y <= 15 && routineOf(S);
+      if (c) { const v = Math.min(H.save, routineCost(S, c)); H.save -= v; L.fam_after += v;
+        for (const k in c.year) shift(S, k, c.year[k]);
+        if (c.self) shift(S, 'skill', has(S, 'self_study') || has(S, 'reading_habit') || (S.focus && S.focus.key === 'study') ? 1.1 : has(S, 'screen_heavy') ? -0.6 : 0); // 自己安排時，好壞看習慣
+      }
+      const key = schoolOf(S, y);
+      if (key) {
+        const fee = semesterFee(S, key) * 2; L.tui_sum += fee; L.tui_sem = fee / 2; L.tui_key = key; // 一年兩學期
+        if (has(S, y <= 18 ? 'hs_loan' : 'way_loan')) { borrowForSchool(S, fee); L.tui_loan += fee; }
+        else {
+          const own = y > 18 && (has(S, 'way_work') || has(S, 'way_night')) ? fee : 0, fam = Math.min(H.save, fee - own), self = y <= 18 ? 0 : fee - fam;
+          H.save -= fam; L.fam_school += fam; L.tui_fam += y <= 18 ? fee : fam; // 高中以前不夠的部分由助學金補上
+          if (self > 0.001) { L.tui_self += self; L.study -= self; addMoney(S, -self); }
+        }
+      }
+      if (H.save < 6 && (c && c.cost > 3 || key) && !S.track.tight) { S.track.tight = true; notes.push({ type: 'note', text: '這幾年教育支出比較多，家裡的儲蓄變少了。大家一起記帳、減少外食，也跟你說：「我們會一起想辦法。」' }); }
+    }
     function moneyYear(S, y, notes) {
       const L = S.ledger, a = S.acc;
       const flow = (k, v) => { L[k] += v; addMoney(S, v); };
       const region = CARDS.region.find(c => has(S, c.id)) || CARDS.region[1];
-      const family = CARDS.family.find(c => has(S, c.id)) || CARDS.family[0];
+      familyYear(S, y, notes);
       if (y <= 18) {
         if (y >= 7) flow('income', has(S, 'saving_habit') ? 0.4 : 0.2);
+        if (y >= 16 && has(S, 'hs_night')) flow('income', 8); // 白天工作的收入，扣掉交通與吃飯
         if (has(S, 'saving_habit') && a.cash > 0.5) { a.save += a.cash - 0.5; a.cash = 0.5; }
         return;
       }
       const job = jobOf(S);
-      if ((has(S, 'study_uni') || has(S, 'study_tech')) && y <= 22) {
-        if (has(S, 'parttime_exp') || (S.focus && S.focus.key === 'money')) flow('income', 3);
-        flow('study', family.tuition);
+      if (S.service && S.service.age === y) { // 服役一年：薪餉不高，吃住由部隊或機關負責
+        flow('income', 24); flow('living', -11);
+        return;
+      }
+      if (studying(S, y)) {
+        if (has(S, 'way_night') && job) { const pay = salaryOf(S, job); S.work.years++; S.work.earned += pay; flow('income', pay); flow('living', -21); }
+        else if (has(S, 'way_work')) { flow('income', 11); flow('living', -4); }
+        else { if (has(S, 'parttime_exp') || (S.focus && S.focus.key === 'money')) flow('income', 3); flow('living', -1); }
         return;
       }
       const debt = a.debt > 5;
       let income = 0;
       if (job && job.id === 'job_retired') {
         // 退休金：做得越久、平均薪水越高，領得越多；沒工作過也有基本保障
-        const avg = S.work.years ? S.work.earned / S.work.years : 0;
-        income = 8 + avg * 0.011 * Math.min(S.work.years, 40);
+        // 65 歲才開始請領；晚一年請領每年多 4%，最多多 20%
+        if (y >= 65) income = pensionOf(S) * (1 + 0.04 * clamp(S.flags.job_retired - 65, 0, 5));
       } else if (job && job.start != null) {
         income = salaryOf(S, job);
         S.work.years++; S.work.jobYears++; S.work.earned += income;
+        if (y > 65 && job.id === 'job_parttime') income += pensionOf(S); // 半天工作，同時請領退休金
       }
       let living = (y > 65 ? 21 : 22);
       if (!job && y <= 22) income = 30; // 職業訓練與學徒期間的津貼和收入
+      else if (!job && y <= gradAge(S) + 1) income = 20; // 剛畢業，下半年才開始上班
       if (has(S, 'partner')) { income += y <= 64 ? 45 : 17; living += 20; }
       if (debt) living *= 0.78; // 有負債時省吃儉用，也能申請補助
       living += income * 0.18 + Math.max(0, income - 90) * 0.12; // 稅、勞健保與日常開銷，收入高稅也高
@@ -500,7 +590,15 @@
       const cover = has(S, 'insurance') ? 2.4 : 0;
       const medical = 0.6 + Math.max(0, 55 - S.stats.health) * 0.09 + (has(S, 'chronic') ? 0.8 : 0) + (has(S, 'disabled') ? 6 : 0);
       let loan = 0;
-      for (const l of S.loans) { loan += l.payment; l.left = Math.max(0, l.left * (1 + l.rate / 100) - l.payment); l.years--; }
+      for (const l of S.loans) {
+        if (l.study && !l.payment) { // 就學貸款：畢業（服完兵役）後有兩年寬限期，再分期還
+          if (!l.from) l.from = y + 2 + (S.service && S.service.age > y ? 1 : 0);
+          if (y < l.from) continue;
+          l.years = clamp(Math.ceil(l.left / 3.5), 3, 12); const q = l.rate / 100; l.payment = Math.max(0.1, l.left * q / (1 - Math.pow(1 + q, -l.years)));
+          notes.push({ type: 'note', text: `就學貸款開始還了：每年約 ${round1(l.payment)} 萬元，分 ${l.years} 年。這筆錢讓你先把書讀完，現在有能力慢慢還。` });
+        }
+        loan += l.payment; l.left = Math.max(0, l.left * (1 + l.rate / 100) - l.payment); l.years--; }
+      if (S.loans.some(l => l.study && l.years <= 0)) { addFlag(S, 'loan_done', null); S.stats.finance = Math.min(98, S.stats.finance + 2); notes.push({ type: 'note', text: '就學貸款還清了！你每一期都有還，銀行也看見你的信用。' }); }
       S.loans = S.loans.filter(l => l.years > 0);
       // 有剩錢時多少會花掉一些；有儲蓄習慣的人花得比較少
       const spare = income - living - home - kin - cover - medical - loan;
@@ -554,6 +652,10 @@
       pull('social', bond, 0.025);
       if (y >= 7 && y <= 22) { st.skill += 0.55; st.literacy += 0.75; } else if (y > 60) { st.skill -= has(S, 'late_learn') ? 0.05 : 0.3; st.literacy -= has(S, 'late_learn') ? 0 : 0.2; }
       if (has(S, 'addict_phone')) { h -= 0.35; st.happy -= 0.3; st.skill -= 0.25; st.social -= 0.2; }
+      if (y >= 16 && y <= 18 && has(S, 'hs_night')) { h -= 0.7; st.happy -= 0.4; st.finance += 1; st.literacy += 0.3; }
+      if (studying(S, y) && has(S, 'way_work')) { h -= 0.8; st.happy -= 0.5; st.finance += 1; st.social += 0.4; }
+      if (studying(S, y) && has(S, 'way_night')) { h -= 0.9; st.happy -= 0.6; st.finance += 1.2; st.literacy += 0.4; }
+      if (S.service && S.service.age === y) { h += 4; st.social += 4; st.skill += 1.5; st.happy -= 3; }
       st.health += h;
       if (S.focus) {
         const f = FOCUS[S.focus.key], len = STAGES[S.focus.stage].to - Math.max(1, STAGES[S.focus.stage].from) + 1;
@@ -616,24 +718,36 @@
       addFlag(S, edu, null);
       if (has(S, 'study_uni') || has(S, 'study_tech')) notes.push({ type: 'note', text: '你畢業了！學會的東西會跟著你，接下來換你開始賺錢養活自己。' });
       for (const f of Object.keys(S.flags)) if (f.startsWith('study_')) delete S.flags[f];
+      const gift = round1(clamp(S.home.save * 0.4, 0, 30));
+      if (gift >= 1) {
+        S.home.save -= gift; S.ledger.fam_gift += gift; S.ledger.gift += gift; S.acc.save += gift;
+        notes.push({ type: 'note', text: `家裡把教育儲蓄剩下的一部分給你當起步金，一共 ${gift} 萬元。之前的教育支出越多，這筆錢就越少。` });
+      }
     }
 
     // 從現在的年齡走到 target 歲，回傳這段時間發生的事
     function advance(S, target) {
       const notes = [], m0 = assets(S), before = Object.assign({}, S.stats), startAge = S.age;
-      let income = 0, out = 0;
+      let income = 0, out = 0, edu = 0;
+      if (S.feeDue && target > S.age) payFees(S, S.feeDue, notes);
       for (let y = S.age + 1; y <= target; y++) {
         if (stageOf(y) !== stageOf(y - 1)) { closeLedger(S); closeFocus(S); }
         S.age = y;
-        if (y === 23) graduate(S, notes);
+        if (y === 16) for (const f of Object.keys(S.flags)) if (f.startsWith('after_')) delete S.flags[f];
+        if (S.service && S.service.age === y) for (const f of Object.keys(S.flags)) if (f.startsWith('job_')) delete S.flags[f]; // 入伍前先離開原本的工作
+        if (y === gradAge(S)) graduate(S, notes);
         if (y === 23 && !Object.keys(S.flags).some(f => f.startsWith('home_'))) addFlag(S, 'home_parents', null);
         const a = Object.assign({}, S.ledger);
         moneyYear(S, y, notes);
         for (const k of FLOWS) { const v = S.ledger[k] - a[k]; if (v > 0) income += v; else out -= v; }
+        edu += S.ledger.fam_after - a.fam_after + S.ledger.fam_school - a.fam_school;
         bodyYear(S, y);
+        if (S.service && S.service.age === y - 1) { addFlag(S, 'served', null); notes.push({ type: 'note', text: '一年的兵役結束了。你把背包放下，帶著新的朋友和習慣，準備開始工作。' }); }
         statesYear(S, y, notes);
-        if (y === 72 && jobOf(S) && jobOf(S).id !== 'job_retired') {
-          notes.push({ type: 'note', text: '工作了大半輩子，你把手上的事情交給年輕人，正式退休了。' });
+        // 65 歲以後還在工作的人，自己決定做到什麼時候；身體太累會提早休息
+        const now = jobOf(S);
+        if (y > 65 && now && now.start != null && (y >= 69 + Math.floor(roll(S.seed + '|retire') * 5) + (has(S, 'work_more') ? 3 : 0) || S.stats.health < 28)) {
+          notes.push({ type: 'note', text: S.stats.health < 28 ? `身體告訴你該休息了。${y} 歲這年，你決定正式退休。` : `${y} 歲這年，你覺得時間差不多了，自己決定正式退休。` });
           addFlag(S, 'job_retired', null);
         }
         const due = S.delayed.filter(d => d.at <= y);
@@ -648,14 +762,14 @@
       if (target > startAge) {
         const delta = {};
         for (const k of STAT_KEYS) { const v = Math.round(S.stats[k]) - Math.round(before[k]); if (v) delta[k] = v; }
-        notes.unshift({ type: 'time', years: target - startAge, income: round1(income), spend: round1(out), net: round1(assets(S) - m0), delta });
+        notes.unshift({ type: 'time', years: target - startAge, income: round1(income), spend: round1(out), net: round1(assets(S) - m0), edu: round1(edu), delta });
       }
       return notes;
     }
     function closeLedger(S) {
-      const L = S.ledger; L.stage = stageOf(S.age); L.end = assets(S); L.worth = netWorth(S);
-      for (const k in L) if (k !== 'stage') L[k] = round1(L[k]);
-      S.ledgers.push(L); S.ledger = emptyLedger(assets(S));
+      const L = S.ledger; L.stage = stageOf(S.age); L.end = assets(S); L.fam_end = S.home.save; L.worth = netWorth(S);
+      for (const k in L) if (k !== 'stage' && k !== 'tui_key') L[k] = round1(L[k]);
+      S.ledgers.push(L); S.ledger = emptyLedger(assets(S), S.home.save);
     }
     function closeFocus(S) {
       if (!S.focus) return;
@@ -682,6 +796,26 @@
       S.lifeEnd = end;
     }
 
+    /* 男生的兵役：念大專的人在畢業那年（23 或 24 歲），其他人在 19 歲。
+       把這個階段的幾個題目位置換成兵役，正式工作（或拜師、第一份全職工作）往後一年。 */
+    function arrangeService(S, stage) {
+      if (!has(S, 'gender_m') && !has(S, 'gender_f')) return; // 舊存檔沒有設定性別，照原本的時間走
+      const student = has(S, 'study_uni') || has(S, 'study_tech'), male = has(S, 'gender_m'), grad = gradAge(S);
+      const row = S.slots.slice(S.i).filter(s => s.stage === stage), main = row.find(s => s.key === (stage === 3 ? 'major' : 'first_job'));
+      const serve = male && !S.service && (stage === 3 ? !student : true);
+      if (stage === 4 && main) main.age = Math.max(main.age, grad + (serve ? 1 : 0));
+      if (serve) {
+        const age = stage === 3 ? 19 : grad, spare = row.filter(s => s.kind !== 'milestone' || s.key === 'study_money');
+        S.service = { age };
+        spare.slice(0, S.length === 'quick' ? 2 : 3).forEach((s, i) => { delete s.id; Object.assign(s, { kind: 'milestone', key: SERVICE_KEYS[i], age }); });
+        for (const s of row) if (!SERVICE_KEYS.includes(s.key)) s.age = Math.max(s.age, age + 1);
+      }
+      const rank = s => SERVICE_KEYS.includes(s.key) ? SERVICE_KEYS.indexOf(s.key) : s === main ? 5 : 6;
+      const at = S.slots.indexOf(row[0]);
+      row.sort((a, b) => a.age - b.age || rank(a) - rank(b));
+      if (row.length) S.slots.splice(at, row.length, ...row);
+    }
+
     /* ---------- 選出這一題 ---------- */
     function usable(S, e, age) {
       return fits(e, age) && !(e.id in S.seen && (e.once || age - S.seen[e.id] < REPEAT_GAP)) && meets(S, e.conditions);
@@ -694,10 +828,13 @@
     }
     function pick(S, slot) {
       const { seed } = S, age = slot.age;
-      if (slot.kind === 'milestone') {
+      if (slot.kind === 'milestone' && !(slot.key === 'first_job' && has(S, 'job_soldier'))) {
         const ev = best(events.filter(e => e.milestone === slot.key && usable(S, e, age)), seed, 'ms');
         if (ev) return ev;
       }
+      // follow：選擇後一定要接續的事件（例如申請學貸後的帳單），條件符合就優先出現
+      const follow = slot.kind !== 'milestone' && best(events.filter(e => e.follow && !e.milestone && usable(S, e, age)), seed, 'follow');
+      if (follow) return follow;
       if (slot.kind === 'shared' && byId.has(slot.id) && usable(S, byId.get(slot.id), age)) return byId.get(slot.id);
       const free = events.filter(e => !e.milestone && usable(S, e, age));
       if (slot.kind === 'echo') {
@@ -719,6 +856,7 @@
         const slot = S.slots[S.i];
         if (S.focusStage !== slot.stage) {
           S.focusStage = slot.stage;
+          if (slot.stage === 3 || slot.stage === 4) arrangeService(S, slot.stage);
           notes = notes.concat(advance(S, STAGES[slot.stage].from));
           S.phase = 'focus';
           S.cur = { id: null, notes, stage: slot.stage };
@@ -805,6 +943,13 @@
       const gained = [], lost = [], nameOf = f => flagNames[f] || (STATES[f] && STATES[f].name);
       for (const f of o.flagsRemove || []) if (has(S, f)) { delete S.flags[f]; delete S.sources[f]; if (nameOf(f)) lost.push(nameOf(f)); if (f === 'addict_phone') S.track.screen = 0; if (f === 'isolated') S.track.lonely = 0; }
       for (const f of o.flagsAdd || []) { if (!has(S, f) && nameOf(f)) gained.push(nameOf(f)); addFlag(S, f, source); }
+      for (const f of o.flagsAdd || []) {
+        const c = ROUTINES[f], t = TUITION[f];
+        if (c && c.cost) { const cost = routineCost(S, c); tips.push(cost ? `費用一年大約 ${cost} 萬元，由家裡付。${cost > familyCard(S).home ? `這大約是你們家每年能存下的錢的 ${round1(cost / familyCard(S).home)} 倍，家裡會動用以前的存款。` : `大約是你們家每年能存下的錢的 ${Math.round(cost / familyCard(S).home * 100)}%。`}` : '家裡符合減免資格，這項服務不用付錢。'); }
+        if (c && !c.cost) tips.push('這個安排不用花錢，家裡的儲蓄可以留給以後的學費。');
+        if (t) tips.push(`${t.name}每學期學雜費大約 ${t.gross} 萬元。${f === 'uni_public' ? '' : f === 'uni_private' ? '扣掉政府對私立大專的減免後，' : '政府有免學費等補助，扣掉以後，'}${f === 'uni_public' ? '你們學校' : '你們'}每學期大約付 ${semesterFee(S, f)} 萬元，一年兩學期。`);
+        if (f === 'way_loan' || f === 'hs_loan') tips.push('就學貸款會算進負債。在學時的利息有政府補助，畢業後有寬限期，再分期慢慢還。');
+      }
       if ((o.flagsAdd || []).includes('partner')) delete S.flags.separated;
       return { delta, money: round1(assets(S) - m0), saved, gained, lost, accounts, tips, loan };
     }
@@ -840,6 +985,14 @@
         helped = Math.abs(odds[j] - final.chance) >= 3;
         parts.push(applyOutcome(S, final, at));
         result += final.result;
+      }
+      if (S.feeDue && FEE_KEYS.includes(ev.milestone)) { // 選完才繳這一年的費用
+        const paid = S.ledger.fam_after + S.ledger.fam_school, own = S.ledger.tui_self, extra = [];
+        payFees(S, S.feeDue, extra);
+        const v = round1(S.ledger.fam_after + S.ledger.fam_school - paid), w = round1(S.ledger.tui_self - own);
+        if (v > 0) parts[0].tips.push(`這一年家裡先付了 ${v} 萬元。`);
+        if (w > 0) parts[0].tips.push(`這一年你自己付了學雜費 ${w} 萬元。`);
+        parts[0].tips.push(...extra.map(n => n.text));
       }
       const delta = {}, accounts = {};
       for (const k of STAT_KEYS) { const d = Math.round(S.stats[k]) - Math.round(h0[k]); if (d) delta[k] = d; }
@@ -908,14 +1061,24 @@
       L.start = assets(S) - FLOWS.reduce((a, k) => a + L[k], 0); S.ledger = L;
       for (const old of S.ledgers || []) for (const k of FLOWS) old[k] = Number(old[k]) || 0;
       if (S.phase === 'end') S.result = null;
-      S.format = SAVE_FORMAT; delete S.money;
+      S.format = 2; delete S.money;
+      return S;
+    }
+    // 2.0 版的存檔：補上家裡的教育儲蓄，退休改成 65 歲。沒有設定性別的角色照原本的時間走。
+    function upgrade2(S) {
+      S.home = { save: 40 }; S.service = null; S.track = S.track || {};
+      for (const L of [S.ledger].concat(S.ledgers || [])) { for (const k of FLOWS.concat(FAMILY)) L[k] = Number(L[k]) || 0; L.fam_start = 40; L.fam_end = 40; }
+      for (const s of S.slots) if (s.key === 'retire') s.age = Math.max(65, s.age);
+      S.format = SAVE_FORMAT;
+      if (S.phase === 'choice' && S.cur && S.cur.id === 'event_168' && S.age < 65) S.cur.notes = advance(S, 65);
       return S;
     }
     function restore(raw) {
       let S;
       try { S = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return null; }
-      if (!isObj(S) || ![1, SAVE_FORMAT].includes(S.format) || !Array.isArray(S.slots) || !isObj(S.stats) || !isObj(S.flags) || !Array.isArray(S.history)) return null;
+      if (!isObj(S) || ![1, 2, SAVE_FORMAT].includes(S.format) || !Array.isArray(S.slots) || !isObj(S.stats) || !isObj(S.flags) || !Array.isArray(S.history)) return null;
       if (S.format === 1) upgrade(S);
+      if (S.format === 2) upgrade2(S);
       if (!isObj(S.acc) || ACCOUNTS.some(k => !Number.isFinite(S.acc[k]))) return null;
       if (S.phase === 'focus' && !S.slots[S.i]) return null;
       if (S.phase === 'choice') {
@@ -934,7 +1097,7 @@
     return { setFocus, orderOf, lockReason, market, similarity, assets, netWorth, loanLeft, events, errors, byId, jobs, flagNames, endings, version, newGame, choose, next, restore, plan, isOpen, chances, rankEndings, jobOf, salaryOf, meets, applyOutcome };
   }
 
-  const api = { GAME_VERSION, STATS, STAT_KEYS, STAGES, LENGTHS, MILESTONES, CARDS, ENGINE_FLAGS, FOCUS, FOCUS_STAGE, STATES, ACCOUNTS, ASSET_BANDS, SIMILAR, similarity, assets, netWorth, makeClassCode, readClassCode, makeResultCode, readResultCode, statName, stageOf, roll, checkEvent, checkEvents, createEngine };
+  const api = { ROUTINES, TUITION, GENDERS, SERVICE_KEYS, GAME_VERSION, STATS, STAT_KEYS, STAGES, LENGTHS, MILESTONES, CARDS, ENGINE_FLAGS, FOCUS, FOCUS_STAGE, STATES, ACCOUNTS, ASSET_BANDS, SIMILAR, similarity, assets, netWorth, makeClassCode, readClassCode, makeResultCode, readResultCode, statName, stageOf, roll, checkEvent, checkEvents, createEngine };
   root.LifeGame = api;
 
   if (typeof document === 'undefined') return;
@@ -1135,7 +1298,7 @@
   const NICKS = ['小海豚', '阿榕', '山豬寶', '雲朵', '芒果冰', '石虎', '小番薯', '飛魚', '樹懶君', '星星糖'];
   const any = a => a[Math.floor(Math.random() * a.length)];
   function setup(cls) {
-    draft = { nick: any(NICKS), look: { skin: 1, hair: 0, style: 0, cloth: 1 }, cards: { region: null, family: null, talent: null }, cls: cls && cls.code ? cls : null };
+    draft = { nick: any(NICKS), look: { skin: 1, hair: 0, style: 0, cloth: 1 }, cards: { region: null, family: null, talent: null }, gender: '', cls: cls && cls.code ? cls : null };
     if (draft.cls) draft.cards = Object.assign({}, draft.cls.cards);
     lookStep();
   }
@@ -1150,6 +1313,7 @@
     show(`<main class="page"><p class="step">第 1 步，共 3 步</p><h1 data-focus>你的角色是誰？</h1><div class="look">
       <div class="mirror" id="mirror"></div><div>
       <label class="field" for="nick">幫角色取一個暱稱（請不要用真實姓名）</label><div class="row"><input id="nick" maxlength="8" autocomplete="off" value="${esc(draft.nick)}"><button class="btn" data-do="dice-nick">換一個</button></div>
+      ${draft.cls ? '' : `<fieldset><legend>這一局的角色是</legend><div class="chips">${[['', '隨機'], ['gender_m', '男生'], ['gender_f', '女生']].map(([v, n]) => `<label class="chip"><input type="radio" name="gender" value="${v}" ${draft.gender === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div><p class="small">男生長大後會有一年兵役，其他機會都一樣。髮型和衣服可以自由搭配。</p></fieldset>`}
       <fieldset><legend>髮型</legend><div class="chips">${LOOKS.style.map(([, n], i) => `<label class="chip"><input type="radio" name="style" value="${i}" ${l.style === i ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>
       ${sw('hair', '髮色')}${sw('skin', '膚色')}${sw('cloth', '衣服顏色')}</div></div>
       <div class="row end"><button class="btn plain" data-do="home">回首頁</button><button class="btn main" data-do="to-cards">下一步：${draft.cls ? '看起始卡' : '抽起始卡'}</button></div></main>`);
@@ -1159,7 +1323,7 @@
   // 班級模式：起始卡已經由老師或代碼決定
   function classStep() {
     const c = draft.cls, names = { region: '生活地區', family: '家庭背景', talent: '興趣天賦' };
-    show(`<main class="page"><p class="step">第 2 步，共 2 步</p><h1 data-focus>你們班的起點</h1><p>班級代碼 <b>${c.code}</b>，${LENGTHS[c.length].name}（約 ${LENGTHS[c.length].total} 個選擇，${LENGTHS[c.length].time}）。全班從同一個地方出發，接下來就看每個人的選擇了。</p>
+    show(`<main class="page"><p class="step">第 2 步，共 2 步</p><h1 data-focus>你們班的起點</h1><p>班級代碼 <b>${c.code}</b>，${LENGTHS[c.length].name}（約 ${LENGTHS[c.length].total} 個選擇，${LENGTHS[c.length].time}）。全班的角色都是<b>${GENDERS[c.cards.gender]}</b>，從同一個地方出發，接下來就看每個人的選擇了。</p>
       <div class="cards">${Object.keys(names).map(k => { const d = CARDS[k].find(x => x.id === c.cards[k]); return `<div class="face fixed"><span class="small">${names[k]}</span><b>${d.name}</b><span class="pro">優點：${d.pro}</span><span class="con">挑戰：${d.con}</span></div>`; }).join('')}</div>
       <div class="row end"><button class="btn plain" data-do="to-look">上一步</button><button class="btn main" data-do="start">出生吧！</button></div>
       ${store.get('save') ? '<p class="small right">開始後，這台裝置上次的進度會被新的人生取代。</p>' : ''}</main>`);
@@ -1183,6 +1347,7 @@
   function begin() {
     const c = draft.cls, seed = c ? c.seed : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     store.set('settings', setting);
+    if (!c) draft.cards.gender = draft.gender || any(Object.keys(GENDERS));
     S = engine.newGame({ nick: draft.nick, look: draft.look, cards: draft.cards, length: c ? c.length : setting.length, mode: c ? 'class' : 'random', classCode: c && c.code, seed });
     save(); render();
   }
@@ -1200,7 +1365,7 @@
   function purse(S) {
     const a = S.acc, loan = loanLeft(S), worth = netWorth(S);
     return `<div class="purse"><dl><div><dt>現金</dt><dd>${num(a.cash)}</dd></div><div><dt>存款</dt><dd>${num(a.save)}</dd></div><div><dt>投資</dt><dd>${num(a.invest)}</dd></div><div class="${a.debt + loan >= 0.05 ? 'owe' : ''}"><dt>負債</dt><dd>${num(a.debt + loan)}</dd></div></dl>
-      <p><b>淨資產 ${worth < 0 ? '−' : ''}${num(Math.abs(worth))} 萬元</b>${S.house ? `（含房子約 ${num(S.house)}）` : ''}${loan ? `<span>負債裡有貸款 ${num(loan)}</span>` : ''}</p></div>`;
+      <p><b>淨資產 ${worth < 0 ? '−' : ''}${num(Math.abs(worth))} 萬元</b>${S.house ? `（含房子約 ${num(S.house)}）` : ''}${loan ? `<span>負債裡有貸款 ${num(loan)}${S.loans.some(l => l.study) ? '（含就學貸款）' : ''}</span>` : ''}</p>${S.age <= 22 && S.home ? `<p>家裡的教育儲蓄 約 ${num(S.home.save)} 萬元</p>` : ''}</div>`;
   }
   const accountChips = d => { const k = ACCOUNTS.filter(x => d && d[x]); return k.length ? `<p class="hint">錢的變化：${k.map(x => `<b class="${(x === 'debt') === (d[x] > 0) ? 'down' : 'up'}">${ACC_NAMES[x]} ${signed(d[x])} 萬</b>`).join('　')}</p>` : ''; };
   function stateList(S) {
@@ -1211,7 +1376,9 @@
   function whoAmI(S) {
     const job = engine.jobOf(S), names = [];
     const f = p => Object.keys(S.flags).find(k => k.startsWith(p));
-    if (S.age >= 23 || (job && S.age > 18)) names.push(job ? job.label : '找工作中');
+    if (S.service && S.service.age === S.age) names.push(has(S, 'service_alt') ? '服替代役' : '服義務役');
+    else if (S.age >= 23 && (has(S, 'study_uni') || has(S, 'study_tech'))) names.push(job ? job.label : '大學生／專科生');
+    else if (S.age >= 23 || (job && S.age > 18)) names.push(job ? job.label : '找工作中');
     else if (S.age >= 19) names.push(has(S, 'study_train') ? '職訓學員' : '大學生／專科生');
     else if (S.age >= 16) names.push(engine.flagNames[f('track_')] || '高中生');
     else names.push(S.age >= 13 ? '國中生' : S.age >= 7 ? '小學生' : '小小孩');
@@ -1219,7 +1386,7 @@
     return names;
   }
   function noteHtml(n) {
-    if (n.type === 'time') return `<div class="note time"><b>過了 ${n.years} 年</b>${S.age > 18 ? `<span>收入 ${num(n.income)} 萬，支出 ${num(n.spend)} 萬，${n.net >= 0 ? '多了' : '少了'} ${num(Math.abs(n.net))} 萬</span>` : ''}${Object.keys(n.delta).length ? `<span class="tiny">時間帶來的變化：${STAT_KEYS.filter(k => n.delta[k]).map(k => `${statName(k)} ${signed(n.delta[k])}`).join('、')}</span>` : ''}</div>`;
+    if (n.type === 'time') return `<div class="note time"><b>過了 ${n.years} 年</b>${S.age > 18 ? `<span>收入 ${num(n.income)} 萬，支出 ${num(n.spend)} 萬，${n.net >= 0 ? '多了' : '少了'} ${num(Math.abs(n.net))} 萬</span>` : ''}${n.edu ? `<span>家裡付了教育支出 ${num(n.edu)} 萬</span>` : ''}${Object.keys(n.delta).length ? `<span class="tiny">時間帶來的變化：${STAT_KEYS.filter(k => n.delta[k]).map(k => `${statName(k)} ${signed(n.delta[k])}`).join('、')}</span>` : ''}</div>`;
     if (n.type === 'echo') return `<div class="note echo"><b>${icon('echo')}${esc(n.title)}</b>${n.fromAge != null ? `<span class="tiny">來自你 ${n.fromAge} 歲時的選擇</span>` : ''}<span>${esc(n.text)}${n.saved ? `（保險幫你分擔了 ${num(n.saved)} 萬元）` : ''}</span>${deltaChips(n.delta, n.money)}</div>`;
     if (n.type === 'state') return `<div class="note state ${n.on ? 'bad' : 'good'}"><b>${icon(n.on ? 'alert' : 'health')}${esc(n.title)}</b><span>${esc(n.text)}</span></div>`;
     return `<div class="note"><span>${esc(n.text)}</span></div>`;
@@ -1236,19 +1403,27 @@
     3: ['薪水和學費', '學費是花錢學本領，薪水是用時間和本領換來的錢。有些人先學再賺，有些人先賺再學，都是一種安排。'],
     4: ['存款、負債、保險', '存款是先留給未來的錢。負債是先用了未來的錢，之後要連利息一起還。保險是每年付一點錢，發生大事時有人一起分擔。'],
     5: ['投資和房貸', '投資可能賺也可能賠，所以不能用急著要用的錢。房貸是向銀行借錢買房，要還很多年，總共還的錢會比借的多。'],
-    6: ['退休金', '工作時每個月存下的一部分，退休後會慢慢領回來。通常比薪水少，所以平常的存款也很重要。'],
+    6: ['退休金', '法定退休年齡是 65 歲。工作時每個月存下的一部分，那時候開始慢慢領回來。通常比薪水少，所以平常的存款也很重要。'],
     7: ['夠用就好', '老年時，看病和生活都需要錢。但陪伴、健康和喜歡的事，常常比存款數字更讓人安心。']
   };
   function stageIntro() {
     const stage = S.cur.stage, st = STAGES[stage], L = S.ledgers[S.ledgers.length - 1], lesson = LESSONS[stage], F = S.focusLog[S.focusLog.length - 1], opts = FOCUS_STAGE[stage];
     const order = Object.keys(opts).sort((a, b) => roll(`${S.seed}|focus|${stage}|${a}`) - roll(`${S.seed}|focus|${stage}|${b}`));
-    const rows = L && L.stage >= 3 ? [['薪水、退休金與家庭收入', L.income], ['生活費與稅', L.living], ['房租與居家', L.home], ['照顧孩子與長輩', L.family], ['學費與求學生活', L.study], ['保險費', L.cover], ['看醫生', L.medical], ['償還貸款', L.loan], ['存款利息減欠款利息', L.interest], ['投資漲跌', L.invest], ['社會救助', L.aid], ['選擇帶來的收入與花費', L.event]].filter(x => Math.abs(x[1] || 0) >= 0.5) : [];
+    const rows = L && L.stage >= 3 ? [['薪水、退休金與家庭收入', L.income], ['生活費與稅', L.living], ['房租與居家', L.home], ['照顧孩子與長輩', L.family], ['自己付的學雜費', L.study], ['家裡給的起步金', L.gift], ['保險費', L.cover], ['看醫生', L.medical], ['償還貸款', L.loan], ['存款利息減欠款利息', L.interest], ['投資漲跌', L.invest], ['社會救助', L.aid], ['選擇帶來的收入與花費', L.event]].filter(x => Math.abs(x[1] || 0) >= 0.5) : [];
+    const wan1 = v => num(v) + ' 萬', PAY = [['家裡付', 'tui_fam'], ['就學貸款付', 'tui_loan'], ['自己打工付', 'tui_self']];
+    const home = L && L.stage <= 4 && (L.fam_after || L.fam_school || L.tui_sum) ? `<details class="book" ${L.stage <= 3 ? 'open' : ''}><summary>上個階段的教育支出</summary><table class="ledger">
+      ${L.fam_in ? `<tr><td>家裡的教育儲蓄（開始時）</td><td>${wan1(L.fam_start)}</td></tr><tr><td>家裡存下的錢</td><td class="up">＋${wan1(L.fam_in)}</td></tr>` : ''}
+      ${L.fam_after ? `<tr><td>放學後的安排</td><td class="down">−${wan1(L.fam_after)}</td></tr>` : ''}
+      ${L.fam_school ? `<tr><td>家裡付的學雜費</td><td class="down">−${wan1(L.fam_school)}</td></tr>` : ''}
+      ${L.fam_gift ? `<tr><td>給你的起步金</td><td class="down">−${wan1(L.fam_gift)}</td></tr>` : ''}
+      ${L.fam_in ? `<tr><td>家裡的教育儲蓄（結束時）</td><td>${wan1(L.fam_end)}</td></tr>` : ''}</table>
+      ${L.tui_sum ? `<p class="small">學雜費：${TUITION[L.tui_key].name}每學期約 ${num(L.tui_sem)} 萬元，一年兩學期。這個階段共 ${wan1(L.tui_sum)}（${PAY.filter(p => L[p[1]] >= 0.05).map(p => p[0] + ' ' + wan1(L[p[1]])).join('、')}）。${L.tui_key === 'uni_public' ? '' : '這是扣掉政府補助後的金額。'}</p>` : ''}</details>` : '';
     show(frame(`<div class="intro"><p class="step">人生第 ${stage + 1} 階段</p><h1 data-focus>${st.name}</h1><p class="lead">${st.intro}</p>
       ${F && F.stage === stage - 1 ? `<div class="lesson past"><b>${STAGES[F.stage].name}的重心：${FOCUS_STAGE[F.stage][F.key]}</b><p>${FOCUS[F.key].done}。${STAT_KEYS.some(k => F.sum[k]) ? `累積下來：${STAT_KEYS.filter(k => F.sum[k]).map(k => `${statName(k)} ${signed(F.sum[k])}`).join('、')}。` : ''}</p></div>` : ''}
       ${S.cur.notes.filter(n => n.type !== 'time').map(noteHtml).join('')}
       <h2>這段日子，你想把比較多時間放在哪裡？</h2><p class="small">其他事情也會做，只是時間比較少。這個選擇會影響整個階段，也會遇到不一樣的事。</p>
       <div class="focuses">${order.map(k => `<button class="choice focus" data-focus-key="${k}">${icon(FOCUS[k].stat)}<span>${opts[k]}<small>多一點：${FOCUS[k].get}</small><small>少一點：${FOCUS[k].cost}</small></span></button>`).join('')}</div>
-      ${rows.length ? `<details class="book"><summary>上個階段的錢從哪裡來、到哪裡去</summary><table class="ledger"><tr><td>開始時（現金＋存款＋投資−欠款）</td><td>${num(L.start || 0)} 萬</td></tr>${rows.map(x => `<tr><td>${x[0]}</td><td class="${x[1] < 0 ? 'down' : 'up'}">${signed(x[1])} 萬</td></tr>`).join('')}<tr><td>結束時</td><td>${num(L.end)} 萬</td></tr></table></details>` : ''}
+      ${home}${rows.length ? `<details class="book"><summary>上個階段的錢從哪裡來、到哪裡去</summary><table class="ledger"><tr><td>開始時（現金＋存款＋投資−欠款）</td><td>${num(L.start || 0)} 萬</td></tr>${rows.map(x => `<tr><td>${x[0]}</td><td class="${x[1] < 0 ? 'down' : 'up'}">${signed(x[1])} 萬</td></tr>`).join('')}<tr><td>結束時</td><td>${num(L.end)} 萬</td></tr></table></details>` : ''}
       ${lesson ? `<div class="lesson"><b>${lesson[0]}</b><p>${lesson[1]}</p></div>` : ''}</div>`), 'is-play');
   }
 
@@ -1290,7 +1465,8 @@
     const n = f => has(S, f), jobs = S.history.filter(h => h.stage >= 3).length;
     const parts = [];
     const edu = n('edu_master') ? '念到碩士' : n('edu_university') ? '念完大學' : n('edu_tech') ? '從科技大學畢業' : n('edu_training') ? '從職業訓練學到一身本領' : jobs ? '很早就開始工作' : '';
-    if (edu) parts.push(edu);
+    if (edu) parts.push((n('way_work') ? '一邊打工，一邊' : n('way_night') ? '白天上班，晚上上課，' : n('way_loan') ? '靠就學貸款' : '') + edu);
+    if (n('served')) parts.push(n('service_alt') ? '服完替代役' : '服完兵役');
     if (S.work.years) parts.push(`工作了 ${S.work.years} 年`);
     parts.push(n('child2') ? '和伴侶養大兩個孩子' : n('child') ? '和伴侶陪伴孩子長大' : n('partner') ? '和伴侶一起生活' : '自在地過著一個人的生活');
     if (n('home_own')) parts.push('買下自己的房子');
@@ -1356,22 +1532,53 @@
 
   /* ---------- 老師頁 ---------- */
   const QUESTIONS = [
-    '同一個事件，你和旁邊的同學選了什麼不一樣的選項？各自得到了什麼、放下了什麼？',
-    '哪一個小時候的習慣，很多年後又回來影響你？你看到「回音」時有什麼感覺？',
-    '有沒有哪一次，你明明很努力，結果卻不如預期？哪些部分是自己能控制的，哪些不是？',
-    '起始卡不一樣，遇到的機會也不一樣。同一張卡可以怎麼變成優勢？遇到困難時，學校和社會可以怎麼幫忙？',
+    '同一個事件，你和旁邊的同學選了什麼不一樣的選項？你們各自重視什麼？',
+    '遊戲裡哪些事有法律或規則管著，例如酒後不開車、投票年齡、勞工權益？沒有這些規則，誰會受到影響？',
+    '手機、AI 和網路在你的人生裡幫了什麼忙，又帶來什麼麻煩？你怎麼判斷一則訊息可不可信？',
+    '借錢、投資或買保險時，你怎麼評估風險？就學貸款和卡債有什麼不一樣？',
+    '你怎麼在家人、工作和興趣之間分配時間？哪一個小時候的習慣，後來又回來影響你？',
+    '你遇見了哪些和自己不一樣的家庭、文化或朋友？怎麼做會讓對方覺得被尊重？',
     '結局的錢最多的人，六項狀態也最高嗎？你覺得「過得好」要看哪些事情？',
-    '遇到詐騙、危險邀約或心情很差時，你可以找誰幫忙？請說出三個人或三支電話。',
-    '保險、存款和健康習慣，在哪些事件裡幫了你？沒有準備的時候發生了什麼事？',
-    '如果把這學期當成人生的一個小階段，你最想記住的轉折點是什麼？'
+    '有沒有哪一次，你很努力，結果卻不如預期？遇到困難時可以找誰幫忙？請說出三個人或三支電話。',
+    '補習、課後照顧和自己安排，各自得到什麼、放下什麼？同樣的費用，為什麼對每個家庭的感覺不一樣？'
+  ];
+  // 老師用的課綱對照；只出現在老師頁
+  const CURRICULUM = [
+    ['核心素養', [
+      ['A1 身心素質與自我精進', '六項狀態、生活重心、過勞與復健', '睡不飽的早晨、醫生的紅字'],
+      ['A2 系統思考與解決問題', '選擇的長期影響、「回音」與機率', '放學後去哪裡、簽約之前'],
+      ['A3 規劃執行與創新應變', '升學、就學費用、財務分帳、退休安排', '學費怎麼準備、景氣變差了'],
+      ['B2 科技資訊與媒體素養', '識讀力改變選項與機率', '讓人生氣的影片、主管的視訊電話'],
+      ['C1 道德實踐與公民意識', '投票、社區參與、法律後果', '第一次投票、聚餐之後'],
+      ['C2 人際關係與團隊合作', '人際關係、伴侶與家庭、服役', '跟好朋友吵架了、專題報告的隊友'],
+      ['C3 多元文化與國際理解', '八種家庭背景、多元文化事件', '兩種語言的晚餐、同學家的祭典']]],
+    ['議題融入', [
+      ['法治', '合約、勞權、酒駕與投票的法律規定', '合約上的小字、聚餐之後'],
+      ['安全', '交通、水域與網路安全', '溪邊的夏天、騎車遇到大雨'],
+      ['資訊', '查證、AI 使用、留言責任', '按下送出之前、AI 說得好像真的'],
+      ['家庭教育', '課後安排、伴侶、照顧長輩', '國中放學後、爸媽老了'],
+      ['生涯規劃', '高中職、大專、進修部、兵役與職業', '升學方向、學費怎麼準備'],
+      ['環境', '回收、氣候與在地行動', '教室後面的回收桶、越來越熱的夏天'],
+      ['能源', '用電習慣與節能', '夏天的電費單'],
+      ['生命', '生病、告別與陪伴', '一場大病、老朋友的告別'],
+      ['品德', '誠實、責任與助人', '社區的求助貼文、被排擠的同學'],
+      ['多元文化', '新住民、原住民族與移工', '同學家的祭典、新來的同事'],
+      ['閱讀素養', '讀懂合約、薪水單與新聞', '薪水單上的小字、圖書館的下雨天']]],
+    ['國小高年級社會學習內容', [
+      ['規範與法律', '違反規定的後果與保護作用', '聚餐之後、無照騎車'],
+      ['價值觀影響行為', '生活重心與不同結局', '跟爸媽想的不一樣、想換工作'],
+      ['民主溝通與包容', '公投、選舉、社區會議', '第一次公投、路口要不要裝紅綠燈'],
+      ['憲法權利與義務', '選舉權、納稅、服兵役、受國民教育', '第一次投票、五月的報稅單、入伍的第一天'],
+      ['科技發展的影響', 'AI、社群與詐騙手法的兩面', 'AI 改變了工作、放不下的手機'],
+      ['理性消費與理財', '現金、存款、投資、負債分帳', '第一張信用卡、薪水要不要拿去投資']]]
   ];
   const KIND_NAMES = { region: '生活地區', family: '家庭背景', talent: '興趣天賦' };
-  let room = Object.assign({ length: 'standard', cards: { region: '', family: '', talent: '' }, seed: Math.floor(Math.random() * 131072) }, store.get('room'));
+  let room = Object.assign({ length: 'standard', cards: { region: '', family: '', talent: '', gender: '' }, seed: Math.floor(Math.random() * 32768) }, store.get('room'));
   const roomCode = () => makeClassCode(room.length, room.cards, room.seed);
   const classLink = () => location.href.split('#')[0] + '#class=' + roomCode().replace('-', '');
   function roomBox() {
     const info = readClassCode(roomCode());
-    return `<p class="code">${info.code}</p><p>${LENGTHS[info.length].name}，${KINDS.map(k => `${KIND_NAMES[k]}：<b>${CARDS[k].find(c => c.id === info.cards[k]).name}</b>${info.fixed[k] ? '' : '（由代碼決定）'}`).join('，')}。</p>
+    return `<p class="code">${info.code}</p><p>${LENGTHS[info.length].name}，角色：<b>${GENDERS[info.cards.gender]}</b>${info.fixed.gender ? '' : '（由代碼決定）'}，${KINDS.map(k => `${KIND_NAMES[k]}：<b>${CARDS[k].find(c => c.id === info.cards[k]).name}</b>${info.fixed[k] ? '' : '（由代碼決定）'}`).join('，')}。</p>
       <div class="row"><button class="btn main" data-do="copy">複製學生連結</button><button class="btn" data-do="new-room">換一組題目</button></div><input id="link" readonly value="${esc(classLink())}" aria-label="學生連結"><p class="small" id="copied" role="status">學生可以打開連結，或在首頁按「輸入班級代碼」。</p>`;
   }
   // 彙整全班的結局代碼；只存在這台裝置
@@ -1390,10 +1597,12 @@
     show(`<main class="page teacher"><h1 data-focus>老師討論頁</h1>
       <section class="no-print room"><h2>建立班級代碼</h2><p>同一個代碼的學生，起點、共同事件和運氣都相同，只差在各自的選擇。代碼也包含遊玩長度。</p>
         <div class="fields"><label class="field" for="room-length">遊玩長度<select id="room-length" data-room="length">${Object.entries(LENGTHS).map(([k, l]) => `<option value="${k}" ${room.length === k ? 'selected' : ''}>${l.name}（${l.total} 題，${l.time}）</option>`).join('')}</select></label>
+        <label class="field" for="room-gender">角色性別<select id="room-gender" data-room="gender"><option value="">不指定，由代碼決定</option>${Object.entries(GENDERS).map(([k, n]) => `<option value="${k}" ${room.cards.gender === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         ${KINDS.map(k => `<label class="field" for="room-${k}">${KIND_NAMES[k]}<select id="room-${k}" data-room="${k}"><option value="">不指定，由代碼決定</option>${CARDS[k].map(c => `<option value="${c.id}" ${room.cards[k] === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select></label>`).join('')}</div>
         <div class="ticket" id="room-box">${roomBox()}</div></section>
       <section class="no-print"><h2>彙整全班結局</h2><label class="field" for="codes">貼上或輸入學生的結局代碼，用空格或換行分開</label><textarea id="codes" rows="4" autocomplete="off" placeholder="例如 ABCDE-FGHJK">${esc(store.get('codes') || '')}</textarea><p class="small">資料只留在這台裝置，不會上傳。</p><div id="summary" aria-live="polite">${summaryBox(store.get('codes'))}</div></section>
       <section><h2>討論問題</h2><ol class="questions">${QUESTIONS.map(q => `<li>${q}</li>`).join('')}</ol></section>
+      <section class="map"><h2>課綱對照</h2><p class="small">給老師備課參考，學生的遊戲畫面不會出現這些用語。事件會隨機出現，不一定每一局都遇到。</p>${CURRICULUM.map(([n, list], i) => `<details ${i ? '' : 'open'}><summary>${n}</summary><table class="plan three"><tr><th>項目</th><th>對應的遊戲內容</th><th>事件例子</th></tr>${list.map(x => `<tr>${x.map(t => `<td>${t}</td>`).join('')}</tr>`).join('')}</table></details>`).join('')}</section>
       <section><h2>一節課可以這樣安排</h2><table class="plan"><tr><td>3 分鐘</td><td>說明這不是考試，沒有標準答案；公布班級代碼。</td></tr><tr><td>20 分鐘</td><td>學生玩期末標準版。時間比較緊時，請改用快速版（約 12 分鐘）。</td></tr><tr><td>5 分鐘</td><td>收集結局代碼，看全班的分布；兩人一組比較轉折點。</td></tr><tr><td>10 分鐘</td><td>全班討論上面的兩到三題，最後每人說一個想先培養的習慣。</td></tr></table>
         <p class="small">有些事件談到生病、家人爭吵、排擠與告別，也有單親、新住民等不同家庭。如果學生不想分享，請讓他安靜地聽就好。求助資源：113 保護專線、165 反詐騙、1925 安心專線、1995 生命線、1980 張老師。</p></section>
       <section class="no-print"><h2>事件庫</h2><p>目前有 ${engine.events.length} 個事件，其中 ${cond} 個會依過去的選擇或狀態才出現；共有 ${engine.endings.length} 種結局。事件庫版本 ${esc(engine.version)}，遊戲版本 ${GAME_VERSION}。全班要用同一個版本，題目才會相同。</p>${problemBox()}</section>
@@ -1413,7 +1622,7 @@
       joinCode = c.code; store.set('class', joinCode); setup(c);
     },
     'copy-code'(b) { copyText($('#result-code').textContent, ok => { b.textContent = ok ? '已複製' : '請用選取的方式複製'; }); },
-    'new-room'() { room.seed = Math.floor(Math.random() * 131072); store.set('room', room); $('#room-box').innerHTML = roomBox(); },
+    'new-room'() { room.seed = Math.floor(Math.random() * 32768); store.set('room', room); $('#room-box').innerHTML = roomBox(); },
     'to-look': () => lookStep(),
     'to-cards'() { draft.nick = draft.nick.trim() || any(NICKS); draft.scroll = false; cardStep(); },
     'draw-cards'() { for (const k in CARDS) draft.cards[k] = any(CARDS[k]).id; draft.scroll = false; cardStep(); const c = $('.card input:checked'); if (c) c.closest('.card').scrollIntoView({ block: 'center' }); },
@@ -1442,10 +1651,11 @@
   });
   document.addEventListener('change', ev => {
     const t = ev.target;
-    if (LOOKS[t.name]) { draft.look[t.name] = Number(t.value); mirror(); }
+    if (t.name === 'gender') draft.gender = t.value;
+    else if (LOOKS[t.name]) { draft.look[t.name] = Number(t.value); mirror(); }
     else if (t.name && t.name.startsWith('card-')) {
       draft.cards[t.name.slice(5)] = t.value;
-      if (Object.values(draft.cards).every(Boolean)) { const n = $('#card-next'); n.disabled = false; n.textContent = '下一步：選遊玩長度'; }
+      if (Object.keys(CARDS).every(k => draft.cards[k])) { const n = $('#card-next'); n.disabled = false; n.textContent = '下一步：選遊玩長度'; }
     } else if (t.name === 'length') { setting.length = t.value; store.set('settings', setting); }
     else if (t.dataset.room) {
       if (t.dataset.room === 'length') room.length = t.value; else room.cards[t.dataset.room] = t.value;
@@ -1458,7 +1668,7 @@
     if (location.hash.length > 1) {
       const q = new URLSearchParams(location.hash.slice(1));
       let c = readClassCode(q.get('class'));
-      if (!c && q.get('seed')) c = readClassCode(makeClassCode(LENGTHS[q.get('len')] ? q.get('len') : 'standard', {}, Math.floor(roll(q.get('seed')) * 131072))); // 1.0 版的班級連結
+      if (!c && q.get('seed')) c = readClassCode(makeClassCode(LENGTHS[q.get('len')] ? q.get('len') : 'standard', {}, Math.floor(roll(q.get('seed')) * 32768))); // 1.0 版的班級連結
       if (q.get('class') || q.get('seed')) { joinCode = c ? c.code : String(q.get('class')); if (c) store.set('class', c.code); return join(); }
       if (LENGTHS[q.get('len')]) { setting.length = q.get('len'); store.set('settings', setting); }
     }

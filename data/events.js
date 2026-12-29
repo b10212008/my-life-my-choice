@@ -9,7 +9,7 @@
  */
 
 // 每次更新事件庫時可以改這個版本號（存檔會記錄它；舊存檔仍可繼續）
-window.GAME_EVENTS_VERSION = '2.0.0';
+window.GAME_EVENTS_VERSION = '3.0.0';
 
 // 會顯示給學生看的人生標記名稱。沒列在這裡的標記照樣能用，只是不會顯示出來。
 window.GAME_FLAGS = {
@@ -30,6 +30,9 @@ window.GAME_FLAGS = {
   care_parents: '照顧父母', regular_check: '定期健檢', chronic: '慢性病', major_illness: '生過大病', recovered: '病後康復',
   expert_path: '專業深耕', mentor: '帶過後輩', founder_win: '店開得有口碑', green_farm: '友善耕作',
   layoff: '曾經失業', comeback: '重新站起來', volunteer: '志工', helper_path: '投入公益', giver: '回饋社會',
+  way_loan: '用就學貸款念書', way_work: '半工半讀', way_night: '白天上班晚上上課', hs_night: '高中進修部',
+  hs_public: '公立高中職', hs_private: '私立高中職', uni_public: '公立大專', uni_private: '私立大專',
+  served: '服完兵役', service_alt: '替代役', loan_done: '還清就學貸款', license_lost: '駕照被吊扣', case_record: '酒駕案件紀錄',
   accept_help: '接受協助',
   late_learn: '終身學習', simple_life: '簡單生活', safe_home: '安全的家', life_story: '寫下人生故事', senior_run: '長青跑者', cohousing: '青銀共居'
 };
@@ -57,6 +60,8 @@ window.GAME_JOBS = {
   job_writer: { label: '文字工作者', start: 42, top: 68, health: -0.12, joy: 4 },
   job_coach: { label: '運動教練', start: 41, top: 70, health: 0.12, joy: 5 },
   job_shop: { label: '小店老闆', start: 45, top: 95, health: -0.25, joy: 4 },
+  job_soldier: { label: '志願役軍人', start: 56, top: 84, health: 0.05, joy: 0 },
+  job_daywork: { label: '白天上班、晚上上課', start: 34, top: 40, health: -0.05, joy: 0 },
   job_parttime: { label: '半天工作', start: 22, top: 24, health: 0, joy: 3 },
   job_retired: { label: '退休', health: 0, joy: 4 }
 };
@@ -1187,14 +1192,14 @@ window.GAME_EVENTS = [
   },
   {
     id: 'event_038', ageMin: 13, ageMax: 16,
-    title: '補習還是社團',
-    text: '星期三下午，補習班和你最喜歡的社團撞期了。',
+    title: '社團和複習撞期',
+    text: '星期三下午，考前複習和你最喜歡的社團撞期了。',
     conditions: {},
     weight: 10, once: true,
     choices: [
       {
-        text: '去補習',
-        result: '你弄懂了不會的地方，走出補習班時天已經黑了，社團群組裡都是照片。',
+        text: '去參加複習',
+        result: '你弄懂了不會的地方，走出教室時天已經黑了，社團群組裡都是照片。',
         effects: { skill: 5, happy: -3, social: -1, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
@@ -1208,7 +1213,7 @@ window.GAME_EVENTS = [
       },
       {
         text: '社團照去，和同學組讀書會',
-        result: '省下補習費，也有人陪你讀。只是讀書會常常變成聊天會。',
+        result: '有人陪你讀，也沒有放下社團。只是讀書會常常變成聊天會。',
         effects: { skill: 2, social: 4, happy: 1, health: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
@@ -2160,7 +2165,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_069', ageMin: 19, ageMax: 19, milestone: 'major',
+    id: 'event_069', ageMin: 19, ageMax: 20, milestone: 'major',
     title: '拜師學藝',
     text: '職訓班結業了，好幾位師傅都願意帶你。',
     conditions: { flagsAll: ['study_train'] },
@@ -2190,7 +2195,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_070', ageMin: 19, ageMax: 19, milestone: 'major',
+    id: 'event_070', ageMin: 19, ageMax: 20, milestone: 'major',
     title: '第一份全職工作',
     text: '同學還在上課，你已經要打卡上班了。',
     conditions: { flagsAll: ['work_early'] },
@@ -2220,7 +2225,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_071', ageMin: 19, ageMax: 19, milestone: 'major',
+    id: 'event_071', ageMin: 19, ageMax: 20, milestone: 'major',
     title: '新的開始',
     text: '生活換了新的節奏，你先給自己一個目標。',
     conditions: {},
@@ -2549,7 +2554,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_082', ageMin: 23, ageMax: 23, milestone: 'first_job',
+    id: 'event_082', ageMin: 23, ageMax: 26, milestone: 'first_job',
     title: '第一份正式工作',
     text: '你投了二十封履歷，收到幾個面試通知。',
     conditions: { flagsAll: ['major_stem'] },
@@ -2574,7 +2579,7 @@ window.GAME_EVENTS = [
         text: '準備公職考試',
         requires: { stats: { skill: { min: 58 } } }, lockedText: '需要學習與技能 58 以上，才有機會考上',
         result: '你讀了好幾個月的書才考上。工作穩定，流程很多。',
-        effects: { skill: 3, health: -2, happy: -1, finance: 2 }, money: -6, flagsAdd: ['job_public'], flagsRemove: [],
+        effects: { skill: 3, health: -2, happy: -1, finance: 2 }, money: -4, flagsAdd: ['job_public'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -2588,7 +2593,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_083', ageMin: 23, ageMax: 23, milestone: 'first_job',
+    id: 'event_083', ageMin: 23, ageMax: 26, milestone: 'first_job',
     title: '穿上制服的第一天',
     text: '你在實習時學會很多，現在要真正上場了。',
     conditions: { flagsAll: ['major_care'] },
@@ -2627,7 +2632,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_084', ageMin: 23, ageMax: 23, milestone: 'first_job',
+    id: 'event_084', ageMin: 23, ageMax: 26, milestone: 'first_job',
     title: '作品集投出去了',
     text: '你把最滿意的作品放在第一頁，緊張地按下寄出。',
     conditions: { flagsAll: ['major_art'] },
@@ -2666,7 +2671,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_085', ageMin: 23, ageMax: 23, milestone: 'first_job',
+    id: 'event_085', ageMin: 23, ageMax: 26, milestone: 'first_job',
     title: '求職博覽會',
     text: '攤位好多，每一家都說自己最有未來。',
     conditions: { flagsAll: ['major_biz'] },
@@ -2683,7 +2688,7 @@ window.GAME_EVENTS = [
         text: '準備公職考試',
         requires: { stats: { skill: { min: 56 } } }, lockedText: '需要學習與技能 56 以上，才有機會考上',
         result: '少賺幾個月薪水，換來一份穩定的工作。',
-        effects: { skill: 3, finance: 2, happy: -1, health: -1 }, money: -6, flagsAdd: ['job_public'], flagsRemove: [],
+        effects: { skill: 3, finance: 2, happy: -1, health: -1 }, money: -4, flagsAdd: ['job_public'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -2704,7 +2709,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_086', ageMin: 23, ageMax: 23, milestone: 'first_job',
+    id: 'event_086', ageMin: 23, ageMax: 26, milestone: 'first_job',
     title: '師傅說你可以出師了',
     text: '你的手已經記得怎麼做了。接下來要靠自己的本領吃飯。',
     conditions: { flagsAll: ['major_craft'] },
@@ -2742,8 +2747,8 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_087', ageMin: 23, ageMax: 23, milestone: 'first_job',
-    title: '工作四年了',
+    id: 'event_087', ageMin: 23, ageMax: 26, milestone: 'first_job',
+    title: '工作好幾年了',
     text: '老同學剛畢業，問你工作的感覺怎麼樣。你也想著下一步。',
     conditions: { flagsAll: ['work_early'] },
     weight: 3, once: true,
@@ -2780,7 +2785,7 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_088', ageMin: 23, ageMax: 23, milestone: 'first_job',
+    id: 'event_088', ageMin: 23, ageMax: 26, milestone: 'first_job',
     title: '推開一扇門',
     text: '你開始找第一份正式工作，履歷上寫著一路走來的經歷。',
     conditions: { flagsNone: ['work_early'] },
@@ -5188,9 +5193,9 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_168', ageMin: 64, ageMax: 64, milestone: 'retire',
+    id: 'event_168', ageMin: 65, ageMax: 65, milestone: 'retire',
     title: '最後一天上班',
-    text: '抽屜清空了，同事送你一張大卡片。接下來的日子要怎麼過？',
+    text: '你六十五歲了，到了法定退休年齡，可以開始領退休金。接下來的日子要怎麼過？',
     conditions: {},
     weight: 10, once: true,
     choices: [
@@ -5203,14 +5208,14 @@ window.GAME_EVENTS = [
       },
       {
         text: '改做半天的工作',
-        result: '收入變少，你還是有同事可以聊天，也有一半的下午看夕陽。',
+        result: '薪水變少，也開始領退休金。你還是有同事可以聊天，也有一半的下午看夕陽。',
         effects: { social: 3, finance: 2, health: -1 }, money: 0, flagsAdd: ['job_parttime'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
-        text: '再做幾年喜歡的事',
-        result: '你的經驗很珍貴，體力要小心分配。',
+        text: '和公司談好，繼續工作',
+        result: '你和公司一起決定再做幾年。晚一點請領，退休金會多一些，體力要小心分配。',
         effects: { skill: 3, finance: 3, health: -4 }, money: 0, flagsAdd: ['still_work'], flagsRemove: [],
         probability: [],
         delayedEffects: []
@@ -6598,6 +6603,1032 @@ window.GAME_EVENTS = [
         result: '你什麼都沒做，覺得很滿足，只是少了個人說話。',
         effects: { happy: 4, health: 2, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_215', ageMin: 7, ageMax: 9, milestone: 'after_school',
+    title: '放學後去哪裡',
+    text: '下午四點，書包背好了。家人和你一起討論：放學後到晚餐前，你要去哪裡？',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '去補習班，學學科或才藝',
+        result: '你學得很快，也常常最後一個吃晚餐。回家時，家人已經有點累了。',
+        effects: { skill: 2, happy: -2 }, money: 0, flagsAdd: ['after_cram'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '去安親班',
+        result: '有人接你、看你寫功課，爸媽可以安心上班。你想玩的時候，要等大家都寫完。',
+        effects: { skill: 1, social: 1, happy: -1 }, money: 0, flagsAdd: ['after_club'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '留在學校，參加課後照顧',
+        result: '你在教室寫完作業，就和同學衝去操場。有些題目要等很久才輪到你問老師。',
+        effects: { social: 2, skill: 1, happy: -1 }, money: 0, flagsAdd: ['after_care'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '都不參加，回家自己安排',
+        result: '你有好多時間可以跑、可以玩，也要自己記得寫功課。家人得輪流調整時間接你、陪你。',
+        effects: { happy: 3, health: 2, skill: -1 }, money: 0, flagsAdd: ['after_free'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_216', ageMin: 13, ageMax: 13, milestone: 'after_junior',
+    title: '國中放學後',
+    text: '同學討論著放學後的計畫。家人說：「說說看，你想怎麼安排？」',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '去補習，準備會考',
+        result: '你做了好多題目，成績往上走。回到家常常快十點，和家人只剩下「晚安」。',
+        effects: { skill: 2, happy: -2, health: -1 }, money: 0, flagsAdd: ['after_cram2'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '留在學校晚自習',
+        result: '教室的燈亮著，你和同學互相問問題。便當吃久了，有點想念家裡的湯。',
+        effects: { skill: 1, social: 2, happy: -1 }, money: 0, flagsAdd: ['after_night2'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '回家自己讀',
+        result: '時間都是你的，睡得比較飽。讀不讀得下去，也只有你自己知道。',
+        effects: { health: 2, happy: 2, skill: -1 }, money: 0, flagsAdd: ['after_self2'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_217', ageMin: 16, ageMax: 16, milestone: 'hs_type',
+    title: '新學校的名單',
+    text: '放榜了。公立和私立學校都有想去的理由：科系、距離、社團，還有費用。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '以公立學校為目標',
+        result: '你把公立學校填在最前面。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 60, result: '你錄取了！費用比較低，通勤有點遠，班上同學來自很多不同的地方。', effects: { skill: 2, social: 1, health: -1 }, money: 0, flagsAdd: ['hs_public'], flagsRemove: [], adjust: [{ conditions: { stats: { skill: { min: 50 } } }, chance: 25 }, { conditions: { stats: { skill: { max: 42 } } }, chance: -20 }] },
+          { chance: 40, result: '你分發到一所私立學校。原本有點失落，後來發現實習教室很新，老師也很照顧你。', effects: { social: 2, skill: 1, happy: -1 }, money: 0, flagsAdd: ['hs_private'], flagsRemove: [], adjust: [{ conditions: { stats: { skill: { min: 50 } } }, chance: -25 }, { conditions: { stats: { skill: { max: 42 } } }, chance: 20 }] }
+        ],
+        delayedEffects: []
+      },
+      {
+        text: '選私立學校的特色課程',
+        result: '你喜歡它的設備和課程。政府有補助，家裡還是要多付一些雜費。',
+        effects: { skill: 2, happy: 2, health: -1 }, money: 0, flagsAdd: ['hs_private'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '選私立學校，申請就學貸款',
+        result: '你和家人一起去銀行辦手續。借來的錢讓你先把書讀完，以後要分期還。',
+        effects: { skill: 2, finance: 3, happy: -1 }, money: 0, flagsAdd: ['hs_private', 'hs_loan'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '念進修部，白天打工、晚上上課',
+        result: '你比同學早一步認識工作，也賺到自己的零用錢。公車末班車上，你常常睡著。',
+        effects: { finance: 3, social: 1, health: -2 }, money: 0, flagsAdd: ['hs_public', 'hs_night', 'parttime_exp'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_218', ageMin: 18, ageMax: 18, milestone: 'uni_type',
+    title: '選一所學校',
+    text: '公立和私立學校都有好科系。你比較學費、距離、設備和實習機會。',
+    conditions: { flagsAny: ['study_uni', 'study_tech'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '以公立學校為目標',
+        result: '你花了好幾個晚上準備資料。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 60, result: '你錄取了。學雜費比較低，熱門課要用搶的，有時得靠自己找資源。', effects: { skill: 3, happy: -1 }, money: 0, flagsAdd: ['uni_public'], flagsRemove: [], adjust: [{ conditions: { stats: { skill: { min: 62 } } }, chance: 25 }, { conditions: { stats: { skill: { max: 52 } } }, chance: -25 }] },
+          { chance: 40, result: '這次沒有上，你去了私立學校。老師幫你找到很棒的實習，學費也有政府減免一部分。', effects: { social: 3, skill: 1, finance: -1 }, money: 0, flagsAdd: ['uni_private'], flagsRemove: [], adjust: [{ conditions: { stats: { skill: { min: 62 } } }, chance: -25 }, { conditions: { stats: { skill: { max: 52 } } }, chance: 25 }] }
+        ],
+        delayedEffects: []
+      },
+      {
+        text: '選私立學校，科系最適合我',
+        result: '實習機會多，設備也新。學雜費比較高，你更認真查獎學金。',
+        effects: { skill: 3, finance: 1, happy: 1, health: -1 }, money: 0, flagsAdd: ['uni_private'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '選離家近的學校',
+        result: '你省下住宿費，也常回家吃飯。可以選的科系比較少。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 50, result: '剛好是公立學校，你每天騎車經過同一片稻田。', effects: { social: 2, health: 1, skill: -1 }, money: 0, flagsAdd: ['uni_public'], flagsRemove: [] },
+          { chance: 50, result: '剛好是私立學校，班級不大，老師記得每個人的名字。', effects: { social: 3, skill: -1 }, money: 0, flagsAdd: ['uni_private'], flagsRemove: [] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_219', ageMin: 19, ageMax: 19, milestone: 'study_money',
+    title: '學費怎麼準備',
+    text: '開學前，全家坐下來算學費和生活費。每一種方法都有人用，也都能把書讀完。',
+    conditions: { flagsAny: ['study_uni', 'study_tech'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '用家裡的教育儲蓄',
+        result: '你有比較多時間讀書和參加活動。家裡之後能留給你的起步金會變少。',
+        effects: { social: 1, happy: 1, finance: -1 }, money: 0, flagsAdd: ['way_family'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '申請就學貸款',
+        result: '你用未來的收入投資現在的學習。在學時不用付利息，畢業後要記得每一期都還。',
+        effects: { finance: 4, skill: 1, happy: -1 }, money: 0, flagsAdd: ['way_loan'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '半工半讀，自己付學費',
+        result: '你在咖啡香裡背單字，在公車上寫報告。時間很趕，也學會和各種人相處。',
+        effects: { finance: 4, social: 2, health: -2 }, money: 0, flagsAdd: ['way_work', 'parttime_exp'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '轉到進修部，白天上班、晚上上課',
+        result: '你比同學早領薪水，會晚一年畢業。課本上的事，白天常常就用到了。',
+        effects: { finance: 4, skill: 2, health: -2, social: -1 }, money: 0, flagsAdd: ['way_night', 'job_daywork'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_220', ageMin: 19, ageMax: 24, milestone: 'service_start',
+    title: '入伍的第一天',
+    text: '頭髮剪短，手機收好。集合場上，每個人都有點緊張。你要服一年的兵役。',
+    conditions: { flagsAll: ['gender_m'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '跟著大家，把體能練起來',
+        result: '第一週全身痠痛，第八週你跑完三千公尺，還回頭幫隊友加油。',
+        effects: { health: 4, social: 2, happy: -2 }, money: 0, flagsAdd: ['exercise_habit'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先照顧緊張的隊友',
+        result: '晚上有人想家，你陪他聊到熄燈。自己的內務沒整理好，被班長唸了一頓。',
+        effects: { social: 5, happy: -1, health: -1 }, money: 0, flagsAdd: ['good_friend'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '把每件小事做到最好',
+        result: '你折的棉被像豆腐，也學會準時和收拾。每天好早就要起床。',
+        effects: { skill: 3, finance: 1, happy: -2 }, money: 0, flagsAdd: ['self_study'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '申請家庭因素替代役',
+        requires: { flagsAny: ['family_single', 'family_grand', 'family_three'] }, lockedText: '需要符合家庭因素等法定條件，並通過審核',
+        result: '你準備了很多證明文件，審核通過了。役期也是一年，服務的地方不一樣。',
+        effects: { social: 3, literacy: 1, happy: -1 }, money: 0, flagsAdd: ['service_alt'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_221', ageMin: 19, ageMax: 24, milestone: 'service_duty',
+    title: '抽籤的那一刻',
+    text: '大家屏住呼吸，把手伸進籤筒。分發的地方，有一部分是運氣。',
+    conditions: { flagsAll: ['gender_m'], flagsNone: ['service_alt'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '接受結果，認識新環境',
+        result: '你打開紙條，深深吸了一口氣。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 50, result: '你抽到外島。海風很大，回家一趟要好久，你在那裡看到這輩子最亮的星空。', effects: { happy: 2, health: 2, social: -1 }, money: 0, flagsAdd: ['nature_love'], flagsRemove: [] },
+          { chance: 50, result: '你分到離家不遠的單位。放假可以回家吃飯，平常的勤務一點也不少。', effects: { social: 3, health: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [] }
+        ],
+        delayedEffects: []
+      },
+      {
+        text: '報名需要考試的專長單位',
+        result: '你利用休息時間準備測驗，少睡了好幾個午覺。通過後，學到很多新技術。',
+        effects: { skill: 5, health: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '到支援救災的單位',
+        result: '颱風過後，你們扛沙包、清泥巴。老奶奶送來一鍋綠豆湯，你累得說不出話。',
+        effects: { social: 4, happy: 3, health: -2 }, money: 0, flagsAdd: ['hero_moment'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_222', ageMin: 19, ageMax: 24, milestone: 'service_duty',
+    title: '替代役的第一站',
+    text: '你被分到公家機關和社福單位的輪值名單。穿上制服，你也是別人依靠的人。',
+    conditions: { flagsAll: ['gender_m', 'service_alt'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '到長照單位服務',
+        result: '你學會推輪椅、量血壓。有位爺爺每天都等你來，下班時你的腰好痠。',
+        effects: { social: 5, skill: 2, health: -2 }, money: 0, flagsAdd: ['kind_heart'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '到消防單位協助',
+        result: '半夜警鈴一響就要起床。你學會急救，也更懂得珍惜平安。',
+        effects: { skill: 4, social: 2, health: -2 }, money: 0, flagsAdd: ['cert'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '到學校協助活動',
+        result: '你搬器材、顧社團。孩子叫你「大哥哥」，你的喉嚨常常沙啞。',
+        effects: { social: 4, happy: 3, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_223', ageMin: 19, ageMax: 24, milestone: 'service_skill',
+    title: '專長訓練',
+    text: '部隊要選人接受專長訓練。學會的本領，退伍後也帶得走。',
+    conditions: { flagsAll: ['gender_m'], flagsNone: ['service_alt'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '汽車駕駛',
+        result: '你學會開大車，也學會每次上車前先檢查。大太陽下練習，整件衣服都濕了。',
+        effects: { skill: 3, health: -1, finance: 1 }, money: 0, flagsAdd: ['driving_safe'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '通信與資訊',
+        result: '你學會架線路、排除故障，在機房裡少曬了很多太陽。',
+        effects: { skill: 4, literacy: 2, health: -1 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '醫務與急救',
+        result: '你背熟每個急救步驟。第一次真的幫上忙時，手一直發抖。',
+        effects: { skill: 3, social: 3, happy: -1 }, money: 0, flagsAdd: ['cert'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '伙食與補給',
+        result: '你跟著老兵煮一百人的飯，手燙了兩個小水泡，菜香讓全連都笑了。',
+        effects: { skill: 2, happy: 3, health: -1 }, money: 0, flagsAdd: ['cooking'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_224', ageMin: 19, ageMax: 24, milestone: 'service_skill',
+    title: '服役的最後一個月',
+    text: '日曆剩下最後一頁。你想用什麼方式和這段日子說再見？',
+    conditions: { flagsAll: ['gender_m', 'service_alt'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '把工作整理成手冊，交給下一個人',
+        result: '你加班寫了三個晚上。新來的人說，這本手冊救了他。',
+        effects: { skill: 4, social: 2, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先找工作，寫履歷',
+        result: '你把服務經驗寫進履歷，少去了幾次聚餐。',
+        effects: { finance: 3, skill: 2, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '和服務過的長輩好好道別',
+        result: '你一戶一戶拜訪，走了好遠的路，帶回滿袋的橘子和叮嚀。',
+        effects: { social: 5, happy: 2, health: -2 }, money: 0, flagsAdd: ['kind_heart'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_225', ageMin: 23, ageMax: 29,
+    title: '想穿的制服',
+    text: '志願役招募站前，學姊和學長說著訓練、升遷，還有不能常回家的日子。',
+    conditions: { flagsNone: ['job_soldier', 'disabled'] },
+    weight: 7, once: true,
+    choices: [
+      {
+        text: '報考志願役，男女都可以',
+        requires: { stats: { health: { min: 55 } } }, lockedText: '需要健康 55 以上，才能通過體能測驗',
+        result: '你通過了測驗和訓練。收入穩定、同袍互相照顧，節日常常要輪值。',
+        effects: { health: 3, finance: 2, social: -2, happy: -1 }, money: 0, flagsAdd: ['job_soldier'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '留在現在的路上',
+        result: '你謝謝他們的說明。原來的工作還是有煩惱，你更清楚自己想要什麼。',
+        effects: { happy: 2, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '多問問服役的家人朋友',
+        result: '你聽到很多真實的故事，花了好幾個晚上，也懂得每種工作都有辛苦。',
+        effects: { literacy: 2, social: 2, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_226', ageMin: 25, ageMax: 55,
+    title: '聚餐之後',
+    text: '聚餐很開心，大家都喝了酒。你站在停車場，手裡握著車鑰匙。',
+    conditions: {},
+    weight: 16, once: true,
+    choices: [
+      {
+        text: '叫代駕或計程車',
+        result: '花了幾百元，明天還要回來拿車。你平安到家，路上的每個人也是。',
+        effects: { finance: 1, happy: -1 }, money: -0.1, flagsAdd: ['driving_safe'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請沒喝酒的朋友載',
+        result: '朋友繞了一大圈送你回家。你欠他一份人情，下次換你不喝酒、負責開車。',
+        effects: { social: 2, health: -1 }, money: 0, flagsAdd: ['driving_safe'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '覺得沒醉，自己開車回家',
+        result: '你發動了車子。酒精會讓反應變慢，自己常常感覺不出來。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 50, result: '你遇到臨檢，酒測超過標準。罰了好幾萬元，駕照被吊扣，車子也被拖走。家人整晚沒有說話。', effects: { happy: -7, social: -5, finance: -1 }, money: -9, flagsAdd: ['license_lost'], flagsRemove: [], delayedEffects: [{ years: 2, title: '可以重新開車了', text: '吊扣的時間結束了。從那天起，你喝了酒就不碰車鑰匙。', conditions: { flagsAny: ['license_lost'] }, effects: {}, money: 0, flagsAdd: [], flagsRemove: ['license_lost'] }] },
+          { chance: 35, result: '你撞上了別人，對方受傷住院。你要賠償、上法院，也留下犯罪紀錄，工作受到影響。那個人的家人也哭了。有些事不能重來，酒後絕對不開車。', effects: { happy: -14, social: -10, health: -5 }, money: -45, flagsAdd: ['license_lost', 'case_record'], flagsRemove: [], delayedEffects: [{ years: 6, title: '重新被信任', text: '你完成法院要求的事，也一直參加交通安全服務。信任一點一點回來。', conditions: { flagsAny: ['case_record', 'license_lost'] }, effects: {}, money: 0, flagsAdd: [], flagsRemove: ['case_record', 'license_lost'] }] },
+          { chance: 15, result: '車子擦撞路邊護欄，修車花了好多錢。家人又氣又怕，好幾天睡不著。你想到差點撞到的人，手一直發抖。', effects: { happy: -7, social: -6, health: -2 }, money: -6, flagsAdd: ['driving_safe'], flagsRemove: [] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_227', ageMin: 67, ageMax: 71,
+    title: '還想繼續上班嗎',
+    text: '你過了法定退休年齡，公司說：「你想做多久，我們一起談。」',
+    conditions: { flagsAll: ['still_work'], flagsNone: ['job_retired'] },
+    weight: 60, once: true, follow: true,
+    choices: [
+      {
+        text: '正式退休，開始領退休金',
+        result: '歡送會上你唱了一首歌。以後的每個早晨，都要自己找事做。',
+        effects: { health: 4, happy: 3, social: -2 }, money: 0, flagsAdd: ['job_retired'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '改成半天，帶新人',
+        result: '收入少了一些，年輕人遇到問題還是第一個找你。',
+        effects: { social: 4, health: 1, finance: -1 }, money: 0, flagsAdd: ['job_parttime', 'mentor'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '再做幾年，保持原本的節奏',
+        result: '你還是第一個到公司。晚一點請領，以後每個月的退休金會多一些，體力也用得更多。',
+        effects: { finance: 3, skill: 2, health: -4 }, money: 0, flagsAdd: ['work_more'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_228', ageMin: 18, ageMax: 19,
+    title: '第一次公投',
+    text: '十八歲可以投公投了！選總統和縣市長，則要等到二十歲。公報上正反意見都有。',
+    conditions: {},
+    weight: 14, once: true,
+    choices: [
+      {
+        text: '先讀正反兩方的說法',
+        result: '你讀了兩個晚上，發現題目比想像中複雜。投下票時，心裡很踏實。',
+        effects: { literacy: 5, happy: -1, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '和家人朋友討論再決定',
+        result: '你們意見不同，差點吵起來。後來約好：先聽完，再說話。',
+        effects: { social: 2, literacy: 3, happy: -2 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '這次不去投',
+        result: '你在家休息了一天。結果出來時，你有點好奇，如果去了會怎麼選。',
+        effects: { health: 2, happy: 1, literacy: -2, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_229', ageMin: 20, ageMax: 30,
+    title: '第一次投票',
+    text: '滿二十歲，你收到了選舉的投票通知單。候選人的看板掛滿整條街。',
+    conditions: {},
+    weight: 14, once: true,
+    choices: [
+      {
+        text: '查每個人的政見和做過的事',
+        result: '你比對了三個網站，花掉一個下午。有些支票很漂亮，卻沒說錢從哪裡來。',
+        effects: { literacy: 5, finance: 1, health: -1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '去聽候選人的說明會',
+        result: '你舉手問了公車的問題。回答很短，你還是記了下來。站太久腿好痠。',
+        effects: { literacy: 3, social: 3, health: -2 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '看誰的廣告最多就投誰',
+        result: '投完很輕鬆。半年後，你才發現他的政見和你想的不一樣。',
+        effects: { health: 2, happy: 1, literacy: -3 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_230', ageMin: 28, ageMax: 65,
+    title: '路口要不要裝紅綠燈',
+    text: '社區開會討論危險的路口。有人怕塞車，有人擔心孩子的安全。',
+    conditions: {},
+    weight: 9, once: true,
+    choices: [
+      {
+        text: '參加會議，說出自己的觀察',
+        result: '你數了一星期的車流量。大家投票決定先試辦三個月，你也少睡了好幾天。',
+        effects: { social: 4, literacy: 2, health: -2 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '當志工，早上幫忙導護',
+        result: '你每天早起半小時，孩子們會大聲說早安。',
+        effects: { social: 5, happy: 2, health: -2, skill: -1 }, money: 0, flagsAdd: ['volunteer'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '交給別人決定',
+        result: '你把時間留給家裡。後來的決定不完全合你的意，但也只能接受。',
+        effects: { health: 2, happy: -1, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_231', ageMin: 11, ageMax: 17,
+    title: '讓人生氣的影片',
+    text: '同學傳來一段影片，標題寫著：「太過分了！」大家都在罵影片裡的人。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '找完整的影片來看',
+        result: '原來影片只剪了最吵的十秒。你花了一節下課，也請大家先不要罵。',
+        effects: { literacy: 5, social: -1, happy: -1, skill: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先不轉傳，問問大人',
+        result: '大人陪你查日期和來源。你錯過了群組的熱烈討論，心裡比較踏實。',
+        effects: { literacy: 4, social: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '跟著留言一起罵',
+        result: '你打了一長串留言，按下送出。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 50, result: '你發現影片是假的，趕快刪除留言，鼓起勇氣說對不起。', effects: { literacy: 4, happy: -3, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 42 } } }, chance: 30 }] },
+          { chance: 50, result: '影片裡的人收到幾百則難聽的話，好幾天不敢出門。你看到澄清時，心裡很不好受。', effects: { literacy: 4, happy: -5, social: -3 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 42 } } }, chance: -30 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_232', ageMin: 12, ageMax: 18,
+    title: '按下送出之前',
+    text: '你很不喜歡某個人的貼文，手指停在鍵盤上。網路上的話，也會有法律責任。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '只說事情，不罵人',
+        result: '你改了三次才送出。對方沒有完全同意，但認真回了你。',
+        effects: { social: 3, literacy: 3, health: -1 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '不留言，去做別的事',
+        result: '你關掉手機去打球。心裡還是有一點不服氣。',
+        effects: { health: 3, happy: -1, literacy: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '罵個痛快再說',
+        result: '按讚的人很多，你開心了一下。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 50, result: '你越看越不安，自己刪掉留言並道歉。', effects: { literacy: 3, happy: -3, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 42 } } }, chance: 25 }] },
+          { chance: 50, result: '對方截圖告訴了學校，家人也一起被找去談。你學到匿名不等於沒有責任。', effects: { literacy: 4, happy: -6, social: -4, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 42 } } }, chance: -25 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_233', ageMin: 24, ageMax: 66,
+    title: '照片是真的嗎',
+    text: '新聞群組出現一張驚人的災害照片。有人募款，也有人說是 AI 做的。',
+    conditions: {},
+    weight: 9, once: true,
+    choices: [
+      {
+        text: '用圖片搜尋，找最早的來源',
+        requires: { stats: { literacy: { min: 48 } } }, lockedText: '需要識讀力 48 以上，才會使用這個方法',
+        result: '這張圖是 AI 生成的，連路牌的字都怪怪的。你查了半小時，提醒大家別匯款。',
+        effects: { literacy: 4, social: 2, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '找政府和公益團體的公告',
+        result: '你找到正式的捐款管道，捐了一千元，也晚了一天才知道真相。',
+        effects: { literacy: 3, social: 2 }, money: -0.1, flagsAdd: ['giver'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '看起來很可憐，馬上匯款',
+        result: '你打開手機銀行，急著想幫忙。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 45, result: '銀行行員多問了一句，你停下來查證，保住了錢。', effects: { literacy: 4, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: 30 }] },
+          { chance: 55, result: '募款帳戶是假的，你的五千元拿不回來。你的好心沒有錯，錯的是騙人的人。', effects: { literacy: 5, happy: -4 }, money: -0.5, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: -30 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_234', ageMin: 8, ageMax: 13,
+    title: '教室後面的回收桶',
+    text: '回收桶裡混著便當盒和飲料，味道很重。老師問：「誰有好辦法？」',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '做標示，下課時教大家分',
+        result: '兩個星期後乾淨多了。你少玩了好幾次下課，衣服還沾到奶茶。',
+        effects: { social: 3, skill: 2, happy: -1 }, money: 0, flagsAdd: ['leader'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '帶環保杯和餐具，從自己開始',
+        result: '每天要自己洗，有時會忘記帶。好朋友也開始跟著帶。',
+        effects: { health: 1, finance: 2, social: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請老師安排輪流',
+        result: '大家都有輪到，你也不能自己選日子，還遇到味道最重的星期五。',
+        effects: { skill: 1, social: 2, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_235', ageMin: 24, ageMax: 60,
+    title: '夏天的電費單',
+    text: '電費單比上個月多了一倍。冷氣吹得很舒服，發電也需要能源。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '換節能家電，洗濾網',
+        result: '先花了一筆錢，後來每個月的電費慢慢變少。',
+        effects: { finance: 4, literacy: 1 }, money: -2, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '調高溫度，搭配電風扇',
+        result: '前幾天有點熱，後來習慣了。電費少了一點，你也更常去圖書館。',
+        effects: { finance: 3, skill: 1, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '照原本的方式用',
+        result: '你睡得很好，帳單也很驚人。你開始好奇電從哪裡來。',
+        effects: { health: 2, happy: 2, finance: -1 }, money: -0.6, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_236', ageMin: 34, ageMax: 70,
+    title: '越來越熱的夏天',
+    text: '今年第三個熱浪警報。菜價變高，公園裡的老樹也枯了幾棵。',
+    conditions: {},
+    weight: 9, once: true,
+    choices: [
+      {
+        text: '和鄰居一起種樹、做遮陰',
+        result: '你們曬得好黑，種下二十棵樹。要等好幾年才看得到樹蔭。',
+        effects: { social: 4, happy: 2, health: -2 }, money: 0, flagsAdd: ['nature_love'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '改變通勤和飲食習慣',
+        result: '你多搭車、少開車，吃在地的菜。每天要早起二十分鐘。',
+        effects: { health: 3, finance: 2, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '替家裡做好防熱準備',
+        result: '你買了窗簾和水壺，也提醒獨居的鄰居喝水。花了一筆錢，心裡踏實許多。',
+        effects: { literacy: 2, social: 2, health: 1 }, money: -0.8, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_237', ageMin: 23, ageMax: 32,
+    title: '薪水單上的小字',
+    text: '你的薪水比說好的少了一些。單子上寫著：勞保、健保、所得稅。',
+    conditions: {},
+    weight: 14, once: true,
+    choices: [
+      {
+        text: '一項一項弄懂',
+        result: '健保讓生病的人付得起醫藥費，勞保是老了或受傷時的保障。你查資料查到眼睛痠。',
+        effects: { finance: 4, literacy: 4, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '問會計和有經驗的同事',
+        result: '同事說，他去年住院就是靠健保省下好多錢。你請他喝了一杯咖啡。',
+        effects: { social: 3, finance: 3 }, money: -0.02, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '有領到就好，不管它',
+        result: '你省下時間去看電影。後來公司算錯一次，你過了很久才發現。',
+        effects: { happy: 3, finance: -2, literacy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_238', ageMin: 27, ageMax: 60,
+    title: '五月的報稅單',
+    text: '五月到了，該報所得稅。稅金會變成道路、學校、消防隊和圖書館。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '自己上網報，核對每一筆',
+        result: '你發現漏了一筆可以扣除的費用。弄到半夜，也更懂錢去了哪裡。',
+        effects: { finance: 4, literacy: 3, health: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請專業的人幫忙',
+        result: '花了一點錢，省下很多時間。你還是把每一頁都看過才簽名。',
+        effects: { finance: 2, health: 1 }, money: -0.3, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '少寫一筆收入，應該不會被發現',
+        result: '你一直擔心電話響起。幾個月後收到通知，要補稅，還加上罰款。',
+        effects: { happy: -4, finance: 2, literacy: 1 }, money: -3, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_239', ageMin: 8, ageMax: 14,
+    title: '同學家的祭典',
+    text: '原住民族的同學邀你去部落參加祭典。他說：「來之前，我先告訴你一些規矩。」',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '先請教哪些地方不能拍照',
+        result: '你把手機收起來，坐了好久的車。同學的阿公教你一首歌，也說了歌的意思。',
+        effects: { social: 4, literacy: 2, health: -1 }, money: 0, flagsAdd: ['explorer'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '只問：「可以穿你們的衣服拍照嗎？」',
+        result: '同學告訴你，衣服上的圖案有家族的意義，不是道具。你有點不好意思，也多懂了一點。',
+        effects: { literacy: 3, social: 1, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '這次先不去，請他回來分享',
+        result: '他帶回照片和小米糕。你聽得好羨慕，有點後悔沒有去。',
+        effects: { social: 2, literacy: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_240', ageMin: 7, ageMax: 12,
+    title: '每個人的家',
+    text: '老師請大家畫「我的家」。有人畫兩個媽媽，有人畫阿嬤，也有人畫了兩間房子。',
+    conditions: {},
+    weight: 9, once: true,
+    choices: [
+      {
+        text: '好奇地問同學，也聽他說',
+        result: '他說：「你可以問，但不要一直笑。」你記住了，自己的畫來不及塗完。',
+        effects: { social: 4, literacy: 1, skill: -1 }, money: 0, flagsAdd: ['kind_heart'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '有人取笑時，請他停下來',
+        result: '教室安靜了三秒。那個人不太高興，你的同學對你點點頭。',
+        effects: { social: 3, happy: 1, health: -1 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '專心把自己的家畫好',
+        result: '你畫得很仔細，連貓都有。後來才知道旁邊的同學很難過。',
+        effects: { skill: 2, happy: 2, social: -2 }, money: 0, flagsAdd: ['art_practice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_241', ageMin: 9, ageMax: 15,
+    title: '換一種規則來打球',
+    text: '班上要比躲避球。坐輪椅的同學說：「我也想上場。」',
+    conditions: {},
+    weight: 9, once: true,
+    choices: [
+      {
+        text: '一起想新規則',
+        result: '大家改了場地和傳球方法。比賽慢了一點，他投中了關鍵的一球。',
+        effects: { social: 5, literacy: 1, health: -1 }, money: 0, flagsAdd: ['leader'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先問他想怎麼參加',
+        result: '他說自己很會看戰術。你們花了整節課練習，沒有分出輸贏。',
+        effects: { social: 4, skill: 1, happy: -1 }, money: 0, flagsAdd: ['kind_heart'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '照原本的規則比',
+        result: '比賽很刺激，你流了滿身汗。他在場邊看著，後來說希望下次能一起。',
+        effects: { health: 3, happy: 2, social: -3 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_242', ageMin: 25, ageMax: 58,
+    title: '新來的同事',
+    text: '新同事從另一個國家來工作。開會時，他常常安靜不說話。',
+    conditions: {},
+    weight: 9, once: true,
+    choices: [
+      {
+        text: '放慢說話，會後再問他的想法',
+        result: '他的點子解決了大家卡住的問題。每次開會多了十分鐘。',
+        effects: { social: 4, skill: 2, health: -1 }, money: 0, flagsAdd: ['kind_heart'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請他教大家幾句家鄉話',
+        result: '他先問：「你們真的想學嗎？」你們學得歪歪扭扭，午休時間都用完了。',
+        effects: { social: 4, literacy: 2, health: -1 }, money: 0, flagsAdd: ['explorer'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '幫他把事情都做完',
+        result: '工作很快完成，你累壞了。後來他說，他其實想自己試試看。',
+        effects: { health: -2, social: -1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_243', ageMin: 9, ageMax: 12,
+    title: '自己安排的下午',
+    text: '家裡很安靜，功課、籃球和平板都在等你。沒有人規定要先做哪一件。',
+    conditions: { flagsAll: ['after_free'] },
+    weight: 20, once: true, follow: true,
+    choices: [
+      {
+        text: '自己畫一張時間表',
+        result: '有兩天沒照表做，你改了一次。到了學期末，你已經習慣先寫功課。',
+        effects: { skill: 4, finance: 1, happy: -1 }, money: 0, flagsAdd: ['self_study'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先去公園玩到天黑',
+        result: '你認識了三個新朋友，功課寫到眼睛快閉上。',
+        effects: { health: 4, social: 3, skill: -3 }, money: 0, flagsAdd: ['exercise_habit'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先看一下影片',
+        result: '「一下」變成兩個小時。你很開心，也聽到媽媽在門口嘆氣。',
+        effects: { happy: 4, skill: -3, social: -1 }, money: 0, flagsAdd: ['screen_heavy'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_244', ageMin: 9, ageMax: 15,
+    title: '補習班的第三節課',
+    text: '已經晚上八點半，你的肚子在叫。老師又發下一張考卷。',
+    conditions: { flagsAny: ['after_cram', 'after_cram2'] },
+    weight: 20, once: true, follow: true,
+    choices: [
+      {
+        text: '再撐一下，把錯題弄懂',
+        result: '你終於懂了最難的那題。回家倒頭就睡，連故事都沒說。',
+        effects: { skill: 4, health: -3, happy: -1 }, money: 0, flagsAdd: ['study_hard'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '和家人討論少補一科',
+        result: '家人聽你說完，一起重排時間。有一科進步變慢，你們多了一起吃晚餐的日子。',
+        effects: { social: 4, happy: 3, skill: -2 }, money: 0, flagsAdd: ['parents_close', 'brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '和補習班的朋友一起唸',
+        result: '你們互相考來考去，笑得太大聲被提醒。進度比別人慢了一點。',
+        effects: { social: 3, skill: 2, happy: 1, health: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_245', ageMin: 19, ageMax: 23,
+    title: '末班公車上的課本',
+    text: '晚上十點，你剛下課，明天早上七點要上班。報告還差兩頁。',
+    conditions: { flagsAny: ['way_work', 'way_night', 'night_school'] },
+    weight: 20, once: true, follow: true,
+    choices: [
+      {
+        text: '和老師商量，晚兩天交',
+        result: '老師給了你兩天，也扣了一點分數。你終於睡滿七個小時。',
+        effects: { health: 4, literacy: 1, skill: -1 }, money: 0, flagsAdd: ['asks_help'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '和同學分工，互相照顧',
+        result: '大家都有工作，約時間很難。每個人帶一樣宵夜，報告就寫完了。',
+        effects: { social: 5, skill: 2, health: -2 }, money: 0, flagsAdd: ['good_friend'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '自己拚到天亮',
+        result: '報告拿到高分，上班時你把糖加成了鹽。',
+        effects: { skill: 5, health: -5, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_246', ageMin: 25, ageMax: 32,
+    title: '就學貸款的帳單',
+    text: '手機跳出通知：就學貸款要開始還了。這筆錢曾經陪你走進教室。',
+    conditions: { flagsAny: ['way_loan', 'hs_loan'], flagsNone: ['loan_done'] },
+    weight: 30, once: true, follow: true,
+    choices: [
+      {
+        text: '設定自動扣款，每期準時還',
+        result: '每個月少了一點零用錢，信用紀錄一格一格變好。',
+        effects: { finance: 5, happy: -1 }, money: 0, flagsAdd: ['saving_habit'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '收入不夠時，先問銀行怎麼緩繳',
+        result: '你帶著資料去申請，手續跑了兩趟。原來遇到困難時，可以先問、先辦手續。',
+        effects: { finance: 4, literacy: 2, health: -1 }, money: 0, flagsAdd: ['asks_help'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先拿去旅行，帳單以後再說',
+        result: '風景很美，帳單也越疊越高。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 60, result: '你趕在期限前補上，嚇出一身冷汗。', effects: { happy: 3, finance: 2 }, money: -3, flagsAdd: [], flagsRemove: [] },
+          { chance: 40, result: '你忘了好幾期，信用紀錄受到影響，以後借錢會比較貴。', effects: { happy: -2, finance: 4 }, money: -3, flagsAdd: ['credit_bad'], flagsRemove: [] }
+        ],
         delayedEffects: []
       }
     ]

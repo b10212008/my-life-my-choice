@@ -9,7 +9,7 @@
  */
 
 // 每次更新事件庫時可以改這個版本號（存檔會記錄它；舊存檔仍可繼續）
-window.GAME_EVENTS_VERSION = '3.0.0';
+window.GAME_EVENTS_VERSION = '3.1.0';
 
 // 會顯示給學生看的人生標記名稱。沒列在這裡的標記照樣能用，只是不會顯示出來。
 window.GAME_FLAGS = {
@@ -7629,6 +7629,270 @@ window.GAME_EVENTS = [
           { chance: 60, result: '你趕在期限前補上，嚇出一身冷汗。', effects: { happy: 3, finance: 2 }, money: -3, flagsAdd: [], flagsRemove: [] },
           { chance: 40, result: '你忘了好幾期，信用紀錄受到影響，以後借錢會比較貴。', effects: { happy: -2, finance: 4 }, money: -3, flagsAdd: ['credit_bad'], flagsRemove: [] }
         ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_247', ageMin: 9, ageMax: 13,
+    title: '免費的閃亮造型',
+    text: '遊戲聊天室跳出一行字：「限時十分鐘，免費領造型！」連結打開後，要你輸入帳號和密碼。',
+    conditions: {},
+    weight: 40, once: true,
+    choices: [
+      {
+        text: '停下來，去遊戲官方網站查',
+        result: '官方公告沒有這個活動。十分鐘過去了，你有點可惜，帳號還好好的。',
+        effects: { literacy: 4, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請大人一起看看',
+        result: '爸爸發現網址多了一個怪字母，你們一起檢舉。今天的遊戲時間也用完了。',
+        effects: { literacy: 3, social: 2, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '怕來不及，先輸入再說',
+        result: '你的手指飛快打字，倒數只剩一分鐘。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 50, result: '按下送出前，你看到網址怪怪的，趕快關掉，再把密碼換成新的。', effects: { literacy: 4, happy: -1, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: 30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: -20 }] },
+          { chance: 50, result: '帳號被改了密碼，練了半年的角色不見了。你很難過。騙人的人很會讓人著急，這不是你的錯。', effects: { literacy: 3, happy: -5 }, money: 0, flagsAdd: ['scam_victim'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: -30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: 20 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_248', ageMin: 10, ageMax: 15,
+    title: '半價的遊戲點數',
+    text: '有人私訊你：「點數半價，代你儲值！先付一千元，再給我帳號密碼。」',
+    conditions: {},
+    weight: 40, once: true,
+    choices: [
+      {
+        text: '查評價，再去官方管道看價格',
+        result: '他的帳號上星期才開，留言都長得一樣。你決定存久一點，買官方的。',
+        effects: { literacy: 4, finance: 2, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '打 165 問問看',
+        result: '接電話的人很有耐心，說這種手法很常見。你緊張得手心冒汗，也記住了這三個數字。',
+        effects: { literacy: 4, social: 1, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先付錢，省一半很划算',
+        result: '你帶著存下來的零用錢，走進超商。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 40, result: '付款前，超商店員問你：「是認識的人嗎？」你停下來想，把錢收回口袋。', effects: { literacy: 4, finance: 2, happy: -2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: 30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: -20 }] },
+          { chance: 60, result: '對方收了錢就把你封鎖，一千元不見了。能騙到你，是因為他們每天都在練習騙人。', effects: { literacy: 3, finance: 3, happy: -5 }, money: -0.1, flagsAdd: ['scam_victim'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: -30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: 20 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_249', ageMin: 10, ageMax: 16,
+    title: '幫我收一下驗證碼',
+    text: '好朋友的帳號傳來訊息：「快！幫我收驗證碼，再借我一千元。」他平常不會這樣說話。',
+    conditions: {},
+    weight: 40, once: true,
+    choices: [
+      {
+        text: '打電話問他本人',
+        result: '朋友嚇一跳：「我沒有傳啊！」原來他的帳號被盜了。你們花了一個晚上提醒大家。',
+        effects: { literacy: 4, social: 3, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先不回，明天到學校當面問',
+        result: '他說帳號被盜了，謝謝你沒有上當。你一整晚都在想，會不會害他等太久。',
+        effects: { literacy: 3, social: 2, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '朋友有急事，馬上幫忙',
+        result: '你擔心朋友，趕快打開簡訊。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 50, result: '你發現簡訊寫著「驗證碼請勿告訴他人」，手指停了下來。', effects: { literacy: 4, happy: -2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: 30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: -20 }] },
+          { chance: 50, result: '你的帳號也被盜了，借出去的一千元也不見了。你想幫朋友，這份心意沒有錯，下次先確認本人。', effects: { literacy: 3, social: -1, happy: -4 }, money: -0.1, flagsAdd: ['scam_victim'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: -30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: 20 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_250', ageMin: 11, ageMax: 17,
+    title: '恭喜你中大獎',
+    text: '手機跳出：「恭喜抽中最新手機！先付五百元手續費，今天就寄出。」你不記得參加過抽獎。',
+    conditions: {},
+    weight: 40, once: true,
+    choices: [
+      {
+        text: '到品牌官方網站查活動',
+        result: '官網寫著：「我們不會要求先付錢。」你開心了三分鐘，手機還是原來那一支。',
+        effects: { literacy: 4, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '拿給老師或家人看',
+        result: '老師把它當成今天的例子，全班一起找出五個可疑的地方。你有點不好意思。',
+        effects: { literacy: 3, social: 3, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '手續費不多，先付再說',
+        result: '你按下「立即領獎」。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 45, result: '付款頁面要你填爸媽的信用卡號碼。你覺得不對勁，關掉了畫面。', effects: { literacy: 4, happy: -2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: 30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: -20 }] },
+          { chance: 55, result: '付了五百元，對方又要你付稅金。你才發現，根本沒有手機。先停下來，就不會再損失更多。', effects: { literacy: 3, finance: 2, happy: -4 }, money: -0.05, flagsAdd: ['scam_victim'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: -30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: 20 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_251', ageMin: 12, ageMax: 18,
+    title: '便宜一半的耳機',
+    text: '你想要很久的耳機，有人只賣半價。賣家說：「不要用平台付款，直接匯給我比較快。」',
+    conditions: {},
+    weight: 40, once: true,
+    choices: [
+      {
+        text: '留在平台上，查賣家評價',
+        result: '好幾個人留言說沒收到東西。你多花一點錢，跟評價好的賣家買。',
+        effects: { literacy: 4, finance: 2 }, money: -0.1, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '約家人一起去店裡看',
+        result: '店裡比較貴，可以試聽，也能保固。你決定再存兩個月。',
+        effects: { finance: 4, social: 1, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '怕被買走，先匯兩千元',
+        result: '你拿出存了好久的零用錢。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 40, result: '匯款前，你再看一次賣家頁面，發現照片是從別的地方抓來的。好險！', effects: { literacy: 4, finance: 2, happy: -2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: 30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: -20 }] },
+          { chance: 60, result: '等了兩個星期，箱子裡只有一包衛生紙。錢是你辛苦存的，生氣和難過都很正常。', effects: { literacy: 3, finance: 3, happy: -5 }, money: -0.2, flagsAdd: ['scam_victim'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 48 } } }, chance: -30 }, { conditions: { stats: { literacy: { max: 36 } } }, chance: 20 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_252', ageMin: 8, ageMax: 12,
+    title: '超準的心理測驗',
+    text: '「測測你是哪種動物！」做到最後一題，它要你填姓名、地址、學校班級和身分證字號。',
+    conditions: {},
+    weight: 40, once: true,
+    choices: [
+      {
+        text: '停下來，問大人能不能填',
+        result: '媽媽說，測驗不需要知道你住哪裡。你沒看到結果，一直好奇自己是哪種動物。',
+        effects: { literacy: 4, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '關掉它，和同學自己出題',
+        result: '你們畫了一整張動物圖鑑。大家寫得很慢，下課時間都用完了。',
+        effects: { social: 3, skill: 2, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '快填完，想看結果',
+        result: '你一格一格往下填。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 50, result: '填到地址時你覺得奇怪，把字刪掉，關掉網頁。', effects: { literacy: 4, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 46 } } }, chance: 30 }, { conditions: { stats: { literacy: { max: 34 } } }, chance: -20 }] },
+          { chance: 50, result: '你是「水獺」！隔天家裡開始接到陌生人的電話。家人陪你檢舉，也教你哪些資料要保密。', effects: { literacy: 4, happy: -3, social: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 46 } } }, chance: -30 }, { conditions: { stats: { literacy: { max: 34 } } }, chance: 20 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_253', ageMin: 10, ageMax: 16,
+    title: '照片裡藏了什麼',
+    text: '你拍了一張超好看的照片想公開。制服上有學校和班級，背後還有你家的門牌。',
+    conditions: {},
+    weight: 40, once: true,
+    choices: [
+      {
+        text: '先把資料遮住，只給認識的人看',
+        result: '按讚的人少了一點，看得到的都是你認識的朋友。',
+        effects: { literacy: 4, social: 1, happy: -1 }, money: 0, flagsAdd: ['boundaries'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請家人幫忙檢查',
+        result: '姊姊一眼就看到門牌。你們重拍了二十分鐘，笑得停不下來。',
+        effects: { literacy: 3, social: 2, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '直接公開，大家都這樣',
+        result: '照片很快就有好多人按讚。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 55, result: '朋友傳訊息提醒你，你馬上刪掉重發。', effects: { literacy: 4, social: 1, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 46 } } }, chance: 25 }] },
+          { chance: 45, result: '陌生人留言說出你的學校和班級，問你幾點放學。你很害怕，告訴家人和老師，他們陪你處理。', effects: { literacy: 4, happy: -5 }, money: 0, flagsAdd: ['boundaries'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 46 } } }, chance: -25 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_254', ageMin: 10, ageMax: 18,
+    title: '一直沒說出口的事',
+    text: '你被騙了。這幾天你吃不下飯，不敢告訴別人。其實越早說，越有機會補救。',
+    conditions: { flagsAll: ['scam_victim'] },
+    weight: 60, once: true, follow: true,
+    choices: [
+      {
+        text: '告訴家人，一起報警、打 165',
+        result: '家人抱抱你：「謝謝你告訴我。」你們帶著對話紀錄去報案，花了一整個下午。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 45, result: '處理得很快，帳號找了回來，也追回一些損失。', effects: { social: 3, literacy: 3, happy: 2, health: -1 }, money: 0.1, flagsAdd: ['asks_help', 'scam_aware'], flagsRemove: [] },
+          { chance: 55, result: '這次沒有追回來，對方的帳號被停用了，不會再騙到下一個人。你終於睡得著了。', effects: { social: 3, literacy: 3, happy: 1, health: -1 }, money: 0, flagsAdd: ['asks_help', 'scam_aware'], flagsRemove: [] }
+        ],
+        delayedEffects: []
+      },
+      {
+        text: '先找老師或輔導老師說',
+        result: '老師沒有罵你，陪你打電話給家人，也幫你改好密碼。說的時候，你還是哭了。',
+        effects: { social: 3, literacy: 3, happy: -1 }, money: 0, flagsAdd: ['asks_help', 'scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '自己改密碼、封鎖對方',
+        result: '帳號安全了，沒有再損失。這件事放在心裡，好重。過了很久你才告訴朋友，他說他也遇過。',
+        effects: { literacy: 3, skill: 1, happy: -3 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
         delayedEffects: []
       }
     ]

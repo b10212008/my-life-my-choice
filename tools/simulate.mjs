@@ -53,7 +53,7 @@ for (const length of Object.keys(LENGTHS)) for (const [style, score] of Object.e
     if (!S.focus || S.age < STAGES[S.focus.stage].from || S.age > STAGES[S.focus.stage].to) bad.push(`${seed} ${S.age} 歲的題目沒有對應的生活重心`);
     const last = S.history.length ? eng.byId.get(S.history[S.history.length - 1].id) : null;
     if (last && !ev.follow && ctx.LifeGame.similarity(last, ev) > SIMILAR) similarHits++;
-    for (const h of S.history) if (h.id === ev.id && S.age - h.age < 8) bad.push(`${seed} ${ev.id} 太快重複`);
+    for (const h of S.history) if (h.id === ev.id && S.age - h.age < (ev.gap || 8)) bad.push(`${seed} ${ev.id} 太快重複`);
     read += ev.title.length + ev.text.length + ev.choices.reduce((a, c) => a + c.text.length, 0); pages += 2;
     const open = ev.choices.map((c, i) => i).filter(i => eng.isOpen(S, ev, i));
     if (!open.length) { bad.push(seed + ' 沒有可選的選項 ' + ev.id); break; }
@@ -70,11 +70,11 @@ for (const length of Object.keys(LENGTHS)) for (const [style, score] of Object.e
   }
   if (S.phase !== 'end') { bad.push(seed + ' 沒有走到結局'); continue; }
   for (const L of S.ledgers) { // 帳要對得起來：開始＋每一項收支＝結束
-    const total = ['income', 'living', 'home', 'family', 'cover', 'medical', 'loan', 'interest', 'invest', 'study', 'aid', 'event', 'gift'].reduce((a, k) => a + L[k], L.start);
+    const total = ['income', 'living', 'home', 'family', 'cover', 'medical', 'loan', 'interest', 'invest', 'study', 'aid', 'event', 'gift', 'support', 'smoke', 'drink', 'bet', 'kidedu'].reduce((a, k) => a + L[k], L.start);
     if (Math.abs(total - L.end) > 1) bad.push(`${seed} 第 ${L.stage + 1} 階段收支對不上：${total.toFixed(1)} / ${L.end}`);
   }
   for (const L of S.ledgers) { // 家裡的帳與學雜費也要對得起來
-    if (Math.abs(L.fam_start + L.fam_in - L.fam_after - L.fam_school - L.fam_gift - L.fam_end) > 0.5) bad.push(`${seed} 第 ${L.stage + 1} 階段家裡的教育儲蓄對不上`);
+    if (Math.abs(L.fam_start + L.fam_in - L.fam_after - L.fam_school - L.fam_gift - L.fam_support - L.fam_end) > 0.5) bad.push(`${seed} 第 ${L.stage + 1} 階段家裡的教育儲蓄對不上`);
     if (Math.abs(L.tui_fam + L.tui_loan + L.tui_self - L.tui_sum) > 0.5) bad.push(`${seed} 第 ${L.stage + 1} 階段學雜費對不上`);
   }
   const male = 'gender_m' in S.flags, duty = S.history.filter(h => SERVICE_KEYS.includes(eng.byId.get(h.id).milestone)), work1 = S.history.find(h => eng.byId.get(h.id).milestone === 'first_job');
@@ -86,8 +86,10 @@ for (const length of Object.keys(LENGTHS)) for (const [style, score] of Object.e
   if (S.loans.some(l => l.study)) bad.push(seed + ' 學貸到最後還沒還完');
   const code = readResultCode(S.result.code);
   if (!code || eng.endings[code.ending].id !== S.result.ending || code.length !== length) bad.push(seed + ' 結局代碼讀不回來');
+  if ('stay_home' in S.flags && eng.jobOf(S)) bad.push(seed + ' 在家休息卻有工作');
+  if (S.history.some(h => h.age < 20 && /[喝乾]了?這杯|不醉不歸|下注|彩券/.test(h.title + h.choice))) bad.push(seed + ' 未成年出現喝酒或賭博');
   if (S.focusLog.length !== STAGES.length) bad.push(seed + ' 生活重心不是 8 次');
-  if ((S.stats.health < 25 || S.stats.happy < 35 || S.stats.social < 32) !== !!eng.endings.find(e => e.id === S.result.ending).hard) bad.push(seed + ' 失衡的人生拿到不合適的結局');
+  if ((S.stats.health < 25 || S.stats.happy < 35 || S.stats.social < 32 || 'stay_broke' in S.flags) !== !!eng.endings.find(e => e.id === S.result.ending).hard) bad.push(seed + ' 失衡的人生拿到不合適的結局');
   (screens[length] = screens[length] || []).push(pages); (chars[length] = chars[length] || []).push(read);
   for (const f of states) stateCount[f] = (stateCount[f] || 0) + 1;
   const fam = Object.keys(S.flags).find(f => f.startsWith('family_') && CARDS.family.some(c => c.id === f));
@@ -97,12 +99,14 @@ for (const length of Object.keys(LENGTHS)) for (const [style, score] of Object.e
   if (!Number.isFinite(assets(S)) || STAT_KEYS.some(k => !(S.stats[k] >= 0 && S.stats[k] <= 100))) bad.push(seed + ' 數值錯誤');
   if (!S.result.ending || S.result.turning.length < 3) bad.push(seed + ' 沒有結局或轉折點');
   count[S.result.ending] = (count[S.result.ending] || 0) + 1;
-  rows.push({ length, style, money: assets(S), worth: netWorth(S), minMoney, low, stats: S.stats, avg: S.work.years ? S.work.earned / S.work.years : 0, ending: S.result.ending, all90: STAT_KEYS.every(k => S.stats[k] >= 90), lifeEnd: S.lifeEnd, similarHits });
+  rows.push({ length, style, money: assets(S), worth: netWorth(S), minMoney, low, stats: S.stats, avg: S.work.years ? S.work.earned / S.work.years : 0, ending: S.result.ending, all90: STAT_KEYS.every(k => S.stats[k] >= 90), lifeEnd: S.lifeEnd, similarHits, heavy: ['stay_home', 'smoke_daily', 'drink_heavy', 'bet_addict'].some(f => states.has(f)) });
 }
 
 console.log(`模擬 ${rows.length} 個人生（3 種長度 × ${Object.keys(STYLES).length} 種玩法 × ${N} 次）`);
 const line = (name, a) => console.log(`  ${name.padEnd(8, '　')} 最低 ${Math.round(pct(a, 0))}｜10% ${Math.round(pct(a, .1))}｜中位 ${Math.round(pct(a, .5))}｜90% ${Math.round(pct(a, .9))}｜最高 ${Math.round(pct(a, 1))}`);
 console.log('最後淨資產（萬元，含房子）'); line('全部', rows.map(r => r.worth));
+for (const [n, h] of [['沒有這些習慣', false], ['有其中一種', true]]) { const o = rows.filter(r => r.heavy === h); line(n, o.map(r => r.worth)); console.log(`      ${o.length} 人；「還在路上」等辛苦的結局 ${Math.round(o.filter(r => eng.endings.find(e => e.id === r.ending).hard).length / o.length * 100)}%`); }
+console.log('  （習慣：曾經每天抽菸、常常喝醉、賭博停不下來，或在家休息）');
 console.log('最後可動用的錢（現金＋存款＋投資－負債，萬元）'); line('全部', rows.map(r => r.money));
 for (const s of Object.keys(STYLES)) line(s, rows.filter(r => r.style === s).map(r => r.money));
 const lowPay = rows.filter(r => r.avg && r.avg < 50); if (lowPay.length) line('低薪者', lowPay.map(r => r.money));
@@ -122,7 +126,8 @@ const miss = eng.events.filter(e => !usedEvents.has(e.id)).map(e => e.id); if (m
 
 /* 路線對照：同一批種子、同樣隨意選，只固定其中一個決定，看差距是不是合理。
    pick 用標記指出要選哪一個選項；19 歲看當時的狀態，最後看結局。 */
-function route(want, gender, n = 160) {
+function route(want, gender, n = 160, opt = {}) {
+  const flagsOf = c => [c, ...c.probability || []].flatMap(o => o.flagsAdd || []);
   const out = [];
   for (let i = 0; i < n; i++) {
     const seed = `route-${i}`, r = t => roll(seed + t), ever = new Set();
@@ -131,13 +136,15 @@ function route(want, gender, n = 160) {
     while (S.phase !== 'end') {
       if (!at19 && S.age >= 16) at19 = Object.assign({}, S.stats, { fam: S.home.save });
       if (S.phase === 'focus') { eng.setFocus(S, pickOne(Object.keys(FOCUS_STAGE[S.cur.stage]), r('f' + S.cur.stage))); continue; }
-      const ev = eng.byId.get(S.cur.id), open = ev.choices.map((c, k) => k).filter(k => eng.isOpen(S, ev, k));
+      const ev = eng.byId.get(S.cur.id), all = ev.choices.map((c, k) => k).filter(k => eng.isOpen(S, ev, k)), calm = all.filter(k => !flagsOf(ev.choices[k]).some(f => (opt.avoid || []).includes(f))), open = calm.length ? calm : all;
+      const home = opt.stay != null && ('stay_home' in S.flags) && open.filter(k => flagsOf(ev.choices[k]).some(f => f.startsWith('job_')) === ((S.track.stay || 0) >= opt.stay));
+      if (home && home.length && ev.milestone !== 'retire') { eng.choose(S, pickOne(home, r(ev.id))); for (const f in S.flags) ever.add(f); eng.next(S); continue; }
       const own = open.find(k => (ev.choices[k].flagsAdd || []).some(f => want.includes(f)));
       const hit = own != null ? own : open.find(k => [ev.choices[k], ...ev.choices[k].probability || []].some(o => (o.flagsAdd || []).some(f => want.includes(f))));
       eng.choose(S, hit != null ? hit : pickOne(open, r(ev.id))); for (const f in S.flags) ever.add(f); eng.next(S);
     }
     if (want.length && !want.every(f => ever.has(f))) continue; // 沒有真的走上這條路（例如公立沒錄取）
-    out.push({ worth: netWorth(S), mean: STAT_KEYS.reduce((a, k) => a + S.stats[k], 0) / 6, at19, warm: !eng.endings.find(e => e.id === S.result.ending).hard, kinds: S.result.ending, work: S.work.years });
+    out.push({ i, stay: S.track.stay || 0, health: S.stats.health, social: S.stats.social, happy: S.stats.happy, worth: netWorth(S), mean: STAT_KEYS.reduce((a, k) => a + S.stats[k], 0) / 6, at19, warm: !eng.endings.find(e => e.id === S.result.ending).hard, kinds: S.result.ending, work: S.work.years });
   }
   return out;
 }
@@ -146,6 +153,24 @@ showRoutes('課後安排（國小＋國中）', [['補習', ['after_cram', 'afte
 showRoutes('性別', [['男生', [], 'gender_m'], ['女生', [], 'gender_f']]);
 showRoutes('大專公私立', [['公立', ['study_uni', 'uni_public']], ['私立', ['study_uni', 'uni_private']]]);
 showRoutes('就學方式', [['家裡負擔', ['study_tech', 'way_family']], ['學貸', ['study_tech', 'way_loan']], ['半工半讀', ['study_tech', 'way_work']], ['進修部', ['study_tech', 'way_night']]]);
+
+/* 習慣與在家休息：每組用同一批種子，只比較「每條路線都真的走上」的人 */
+function compare(title, arms, n = 160) {
+  const got = arms.map(([name, want, opt]) => ({ name, o: route(want, null, n, opt) }));
+  const ok = got.map(g => new Set(g.o.map(x => x.i))), same = i => ok.every(s => s.has(i));
+  console.log(title);
+  for (const g of got) { const o = g.o.filter(x => same(x.i)), m = f => Math.round(pct(o.map(f), .5)); if (!o.length) { bad.push(title + ' 沒有樣本'); return; }
+    const e = {}; for (const x of o) e[x.kinds] = (e[x.kinds] || 0) + 1;
+    console.log(`  ${g.name.padEnd(9, '　')} ${o.length} 人｜健康 ${m(x => x.health)}｜人際 ${m(x => x.social)}｜快樂 ${m(x => x.happy)}｜淨資產中位 ${m(x => x.worth)}（10% ${Math.round(pct(o.map(x => x.worth), .1))}）｜工作 ${m(x => x.work)} 年${g.name.includes('年') || g.name.includes('終身') ? `｜在家 ${m(x => x.stay)} 年` : ''}｜正面結局 ${Math.round(o.filter(x => x.warm).length / o.length * 100)}%｜最多：${Object.entries(e).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => eng.endings.find(y => y.id === x[0]).name).join('、')}`); }
+}
+if (process.argv[3] !== 'fast') {
+const noSmoke = ['smoke_some', 'smoke_daily'], noDrink = ['drink_some', 'drink_heavy'], noStay = { avoid: ['stay_home'] };
+compare('抽菸', [['不抽菸', ['smoke_none'], { avoid: noSmoke }], ['每天抽', ['smoke_daily'], { avoid: ['smoke_quit', 'smoke_none'] }], ['抽過又戒掉', ['smoke_daily', 'smoke_quit'], { avoid: ['smoke_none'] }]], 800);
+compare('喝酒', [['不喝酒', ['drink_none'], { avoid: noDrink }], ['小酌', ['drink_some'], { avoid: ['drink_heavy', 'drink_none'] }], ['常喝到醉', ['drink_heavy'], { avoid: ['drink_quit', 'drink_none', 'drink_some'] }]]);
+compare('在家休息', [['畢業就找工作', [], noStay], ['在家約 3 年', ['stay_home'], { stay: 3 }], ['在家約 10 年', ['stay_home'], { stay: 10 }], ['終身在家', ['stay_home'], { stay: 99 }]]);
+compare('孩子放學後', [['補習', ['child', 'kid_cram'], {}], ['安親班', ['child', 'kid_club'], {}], ['課後照顧', ['child', 'kid_care'], {}], ['自己陪', ['child', 'kid_self'], {}]]);
+compare('賭博與投機', [['不參加', [], { avoid: ['bet_itch', 'bet_addict'] }], ['想翻身就押大', ['bet_itch', 'bet_addict'], { avoid: ['bet_quit'] }]], 800);
+}
 
 // 班級代碼測試：代碼相同時，起點、共同題與運氣相同；不同代碼題目不同
 const code = makeClassCode('standard', { region: 'region_south', family: null, talent: null, gender: 'gender_m' }, 601), info = readClassCode(code), other = readClassCode(makeClassCode('standard', {}, 602));

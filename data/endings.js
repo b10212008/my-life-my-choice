@@ -111,5 +111,16 @@ window.GAME_ENDINGS = [
     id: 'quiet', name: '安靜的窗邊', scene: 'sunrise',
     hard: true, conditions: { stats: { social: { max: 32 } } }, base: 56, weights: {}, bonus: { isolated: 2 },
     text: '你習慣一個人撐過很多事，電話也很久沒有響了。窗外有個孩子向你揮手，你也舉起了手。有時候，一句「你好」就是新的開始。'
+  },
+  {
+    id: 'relaunch', name: '晚一點也能出發', scene: 'sunrise',
+    conditions: { flagsAll: ['stay_back'], flagsNone: ['stay_broke'] },
+    base: 43, weights: { happy: 0.14, social: 0.1 }, bonus: { comeback: 3, helped_back: 3, asks_help: 2, family_time: 2, kind_heart: 1 },
+    text: '你曾經在家裡停下來好長一段時間，也曾經站在門口，不敢推開門。後來你還是走了出去，一步比一步穩。每個人的時鐘不一樣，你的只是晚一點響。'
+  },
+  {
+    id: 'waiting', name: '門還沒有關上', scene: 'home',
+    hard: true, conditions: { flagsAll: ['stay_broke'] }, base: 64, weights: {}, bonus: { asks_help: 1 },
+    text: '你在家裡住了大半輩子，家人的支援停了，存款也用完了，日子過得很吃力。社工每個月會來看你，隔壁的孩子會幫你提菜。幫忙的人一直都在，那扇門，也還沒有關上。'
   }
 ];

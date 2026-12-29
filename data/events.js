@@ -9,7 +9,7 @@
  */
 
 // 每次更新事件庫時可以改這個版本號（存檔會記錄它；舊存檔仍可繼續）
-window.GAME_EVENTS_VERSION = '1.0.0';
+window.GAME_EVENTS_VERSION = '2.0.0';
 
 // 會顯示給學生看的人生標記名稱。沒列在這裡的標記照樣能用，只是不會顯示出來。
 window.GAME_FLAGS = {
@@ -30,6 +30,7 @@ window.GAME_FLAGS = {
   care_parents: '照顧父母', regular_check: '定期健檢', chronic: '慢性病', major_illness: '生過大病', recovered: '病後康復',
   expert_path: '專業深耕', mentor: '帶過後輩', founder_win: '店開得有口碑', green_farm: '友善耕作',
   layoff: '曾經失業', comeback: '重新站起來', volunteer: '志工', helper_path: '投入公益', giver: '回饋社會',
+  accept_help: '接受協助',
   late_learn: '終身學習', simple_life: '簡單生活', safe_home: '安全的家', life_story: '寫下人生故事', senior_run: '長青跑者', cohousing: '青銀共居'
 };
 
@@ -70,8 +71,8 @@ window.GAME_EVENTS = [
     choices: [
       {
         text: '牽著老師的手慢慢走進去',
-        result: '你先安靜觀察，後來發現積木區很好玩。慢慢來，也是一種勇敢。',
-        effects: { health: 1, happy: 2, skill: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        result: '你先安靜觀察，後來發現積木區很好玩，只是還沒和別人說到話。慢慢來，也是一種勇敢。',
+        effects: { health: 1, happy: 2, skill: 1, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -101,7 +102,7 @@ window.GAME_EVENTS = [
       {
         text: '請家人講一本故事',
         result: '你聽著聽著睡著了，夢裡都是故事裡的動物。卡通明天再看。',
-        effects: { skill: 3, health: 2, happy: -1 }, money: 0, flagsAdd: ['reading_habit'], flagsRemove: [],
+        effects: { skill: 3, health: 2, happy: -1, literacy: 1 }, money: 0, flagsAdd: ['reading_habit'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -349,8 +350,8 @@ window.GAME_EVENTS = [
       },
       {
         text: '寫完作業再玩三十分鐘',
-        result: '等待有點煎熬，不過玩的時候心裡很輕鬆。',
-        effects: { skill: 3, happy: 1 }, money: 0, flagsAdd: ['screen_balance'], flagsRemove: [],
+        result: '等待有點煎熬，上線時同學已經散了，不過玩的時候心裡很輕鬆。',
+        effects: { skill: 3, happy: 1, social: -1 }, money: 0, flagsAdd: ['screen_balance'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -405,7 +406,7 @@ window.GAME_EVENTS = [
       {
         text: '挑一本厚厚的小說',
         result: '你讀到忘了時間，連家人叫你都沒聽到。脖子有點痠。',
-        effects: { skill: 4, happy: 2, health: -1 }, money: 0, flagsAdd: ['reading_habit'], flagsRemove: [],
+        effects: { skill: 4, happy: 2, health: -1, literacy: 2 }, money: 0, flagsAdd: ['reading_habit'], flagsRemove: [],
         probability: [],
         delayedEffects: [
           { years: 20, title: '讀過的書還在', text: '小時候的閱讀習慣，讓你工作時看資料又快又清楚。', effects: { skill: 5 }, money: 0, flagsAdd: [], flagsRemove: [], conditions: { flagsAll: ['reading_habit'] } }
@@ -414,7 +415,7 @@ window.GAME_EVENTS = [
       {
         text: '找科學漫畫看',
         result: '你笑出聲，也記住了火山為什麼會爆發。',
-        effects: { skill: 2, happy: 3, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { skill: 2, happy: 3, social: -1, literacy: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -467,7 +468,7 @@ window.GAME_EVENTS = [
       {
         text: '只在岸邊踩水，請大人陪',
         result: '你玩得不夠過癮，但溪水突然變急時，大人一把就拉住你。',
-        effects: { health: 2, happy: 1, skill: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { health: 2, happy: -1, skill: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -552,8 +553,8 @@ window.GAME_EVENTS = [
       },
       {
         text: '弄懂三題就去睡',
-        result: '你沒有全部看完，但會的題目都寫對了。睡飽也是準備。',
-        effects: { skill: 2, health: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        result: '你沒有全部看完，但會的題目都寫對了。有兩題空白讓你有點可惜，不過睡飽也是準備。',
+        effects: { skill: 2, health: 2, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -590,7 +591,7 @@ window.GAME_EVENTS = [
       {
         text: '請全家吃一頓點心',
         result: '大家誇你長大了。紅包少了一半，但那天的笑聲你記得很久。',
-        effects: { social: 4, happy: 2, finance: 1 }, money: 0.15, flagsAdd: [], flagsRemove: [],
+        effects: { social: 4, happy: 2, finance: -1 }, money: 0.15, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -696,7 +697,7 @@ window.GAME_EVENTS = [
       {
         text: '去檢查，並減少螢幕時間',
         result: '你近視了，要點藥水，也要每天到戶外。少玩遊戲有點悶，但度數穩住了。',
-        effects: { health: 4, happy: -3, skill: 1 }, money: 0, flagsAdd: ['screen_balance'], flagsRemove: ['screen_heavy'],
+        effects: { health: 4, happy: -3, skill: 1 }, money: 0, flagsAdd: ['screen_balance'], flagsRemove: ['screen_heavy', 'addict_phone'],
         probability: [],
         delayedEffects: []
       },
@@ -811,21 +812,21 @@ window.GAME_EVENTS = [
       {
         text: '拒絕，也告訴家人',
         result: '家人教你封鎖和檢舉。你沒有寶物，但帳號好好的。',
-        effects: { skill: 2, finance: 3, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { skill: 2, finance: 3, happy: -1, literacy: 3 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '先問寶物是什麼再說',
         result: '對方越說越急，還要你不要告訴大人。你覺得怪怪的，最後關掉視窗。',
-        effects: { skill: 2, finance: 2, social: -1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { skill: 2, finance: 2, social: -1, happy: -1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '給他試試看',
         result: '帳號被改掉密碼，玩了一年的角色不見了。被騙不是你的錯，但密碼真的不能給人。',
-        effects: { happy: -6, finance: 4, skill: 1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { happy: -6, finance: 4, skill: 1, literacy: 3 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -854,8 +855,8 @@ window.GAME_EVENTS = [
       },
       {
         text: '捐一部分給流浪動物協會',
-        result: '你少了一個玩具，收到一張有腳印的感謝卡。',
-        effects: { social: 3, happy: 2, finance: 1 }, money: 0.05, flagsAdd: ['kind_heart'], flagsRemove: [],
+        result: '你少了一個玩具，有點捨不得，收到一張有腳印的感謝卡。',
+        effects: { social: 3, happy: -1, finance: 1 }, money: 0.05, flagsAdd: ['kind_heart'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -865,7 +866,7 @@ window.GAME_EVENTS = [
     id: 'event_027', ageMin: 9, ageMax: 14,
     title: '阿公的舊工具箱',
     text: '家裡的電風扇壞了，工具箱裡有一把老螺絲起子。',
-    conditions: { flagsAny: ['family_grand', 'maker_skill', 'talent_maker'] },
+    conditions: { flagsAny: ['family_three', 'family_grand', 'maker_skill', 'talent_maker'] },
     weight: 10, once: true,
     choices: [
       {
@@ -1034,8 +1035,8 @@ window.GAME_EVENTS = [
       },
       {
         text: '默默收進盒子裡',
-        result: '你不太習慣被感謝，但那天走路特別輕快。',
-        effects: { happy: 4, social: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        result: '你不太習慣被感謝，沒有去找對方，但那天走路特別輕快。',
+        effects: { happy: 4, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -1104,21 +1105,21 @@ window.GAME_EVENTS = [
       {
         text: '不傳照片，告訴信任的大人',
         result: '大人沒有罵你，陪你保留對話並檢舉。那個帳號原來騙過很多人。',
-        effects: { skill: 3, social: 1, happy: -2, finance: 2 }, money: 0, flagsAdd: ['scam_aware', 'boundaries'], flagsRemove: [],
+        effects: { skill: 3, social: 1, happy: -2, finance: 2, literacy: 3 }, money: 0, flagsAdd: ['scam_aware', 'boundaries'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '封鎖他，但不好意思說',
         result: '你安全了，只是心裡悶了好幾天。其實可以打 113 或找輔導老師聊聊。',
-        effects: { skill: 2, happy: -4, health: 1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { skill: 2, happy: -4, health: 1, literacy: 1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '不傳，但繼續聊',
         result: '對方一直換方法要求你。你越來越不舒服，最後還是離開了。真正的朋友會尊重你的「不要」。',
-        effects: { happy: -4, social: -1, skill: 3 }, money: 0, flagsAdd: ['boundaries'], flagsRemove: [],
+        effects: { happy: -4, social: -1, skill: 3, literacy: 2 }, money: 0, flagsAdd: ['boundaries'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -1126,21 +1127,21 @@ window.GAME_EVENTS = [
   },
   {
     id: 'event_036', ageMin: 12, ageMax: 15,
-    title: '補助和獎學金',
-    text: '老師說有一筆獎助學金可以申請，要寫一篇自傳。',
-    conditions: { flagsAny: ['family_low', 'family_grand'] },
+    title: '申請獎助學金',
+    text: '學校有各種獎助學金可以申請，每個家庭、每種專長都有機會，要寫一篇自傳。',
+    conditions: {},
     weight: 10, once: true,
     choices: [
       {
         text: '認真寫好，請老師看過',
-        result: '你把家裡的故事寫得很真實，拿到了五千元。申請資源不丟臉，那是為你準備的。',
+        result: '你把自己的故事寫得很真實，拿到了五千元，也花掉了整個週末。',
         effects: { skill: 3, finance: 3, happy: 1, health: -1 }, money: 0.5, flagsAdd: ['asks_help'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
-        text: '覺得不好意思，放棄了',
-        result: '你鬆了一口氣，但也想著如果申請了會怎樣。需要幫忙並不丟臉。',
+        text: '覺得麻煩，這次先不申請',
+        result: '你鬆了一口氣，把時間拿去打球，也想著如果申請了會怎樣。',
         effects: { happy: -2, finance: -1, health: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
@@ -1256,7 +1257,7 @@ window.GAME_EVENTS = [
       {
         text: '打字：「這樣說不太好吧」',
         result: '群組安靜了三分鐘。有人退出話題，也有人私訊謝謝你。',
-        effects: { social: 2, happy: -2, skill: 2 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        effects: { social: 2, happy: -2, skill: 2, literacy: 1 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -1338,7 +1339,7 @@ window.GAME_EVENTS = [
       {
         text: '選離家近的學校',
         result: '每天多睡四十分鐘，也有時間和家人吃晚餐。課程選擇比較少。',
-        effects: { health: 3, social: 2, skill: 1 }, money: 0, flagsAdd: ['track_high'], flagsRemove: [],
+        effects: { health: 3, social: 2, skill: -1 }, money: 0, flagsAdd: ['track_high'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -1392,21 +1393,21 @@ window.GAME_EVENTS = [
       {
         text: '請 AI 直接寫好交出去',
         result: '交差了，也多睡了兩小時。老師問你內容時，你卻一句也答不出來。',
-        effects: { health: 2, skill: -4, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { health: 2, skill: -4, happy: -1, literacy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '請 AI 提問、給大綱，自己寫',
         result: '花的時間比較多，但那真的是你的報告。你也發現 AI 有時會講錯。',
-        effects: { skill: 5, health: -2 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
+        effects: { skill: 5, health: -2, literacy: 4 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '完全不用，自己查資料',
         result: '你翻了三本書，寫到很晚，把這個主題記得很牢。',
-        effects: { skill: 4, health: -3, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { skill: 4, health: -3, happy: -1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -1422,7 +1423,7 @@ window.GAME_EVENTS = [
       {
         text: '把充電器放到客廳',
         result: '前三天很難熬，第四天你在鬧鐘響之前就醒了。',
-        effects: { health: 5, happy: -2, skill: 2 }, money: 0, flagsAdd: [], flagsRemove: ['late_sleep', 'screen_heavy'],
+        effects: { health: 5, happy: -2, skill: 2 }, money: 0, flagsAdd: [], flagsRemove: ['late_sleep', 'screen_heavy', 'addict_phone'],
         probability: [],
         delayedEffects: []
       },
@@ -1436,7 +1437,7 @@ window.GAME_EVENTS = [
       {
         text: '跟老師和家人討論原因',
         result: '原來你是擔心功課才睡不著。大家幫你調整了一下，問題慢慢鬆開。',
-        effects: { social: 3, health: 3, skill: -1 }, money: 0, flagsAdd: ['asks_help'], flagsRemove: ['late_sleep'],
+        effects: { social: 3, health: 3, skill: -1 }, money: 0, flagsAdd: ['asks_help'], flagsRemove: ['late_sleep', 'screen_heavy', 'addict_phone'],
         probability: [],
         delayedEffects: []
       }
@@ -1452,14 +1453,14 @@ window.GAME_EVENTS = [
       {
         text: '馬上改密碼、發公告、打 165',
         result: '因為你以前遇過類似的事，五分鐘就處理好了，沒有人被騙。你忙了一整晚。',
-        effects: { finance: 3, skill: 2, social: 3, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { finance: 3, skill: 2, social: 3, health: -1, literacy: 3 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '先請朋友幫忙傳話',
         result: '大部分的人都知道了，還是有一個同學差點匯錢。',
-        effects: { social: 1, finance: 2, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { social: 1, finance: 2, happy: -2, literacy: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -1505,7 +1506,7 @@ window.GAME_EVENTS = [
       {
         text: '程式設計',
         result: '你寫了一個會講冷笑話的小程式。除錯除到眼睛發痠。',
-        effects: { skill: 5, health: -2, happy: 1 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
+        effects: { skill: 5, health: -2, happy: 1, literacy: 1 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -1542,7 +1543,7 @@ window.GAME_EVENTS = [
       {
         text: '把軟體刪掉一個月',
         result: '你錯過一些消息，但重新想起自己喜歡什麼。',
-        effects: { happy: 4, health: 2, social: -2 }, money: 0, flagsAdd: ['screen_balance'], flagsRemove: [],
+        effects: { happy: 4, health: 2, social: -2, literacy: 1 }, money: 0, flagsAdd: ['screen_balance'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -1556,7 +1557,7 @@ window.GAME_EVENTS = [
       {
         text: '跟朋友聊聊這種感覺',
         result: '朋友說：「我也是！」原來大家只放上最好的那一面。',
-        effects: { social: 4, happy: 2, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { social: 4, happy: 2, skill: -1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -1706,7 +1707,7 @@ window.GAME_EVENTS = [
       {
         text: '先不考，多接觸不同工作',
         result: '你去了三個工作現場參觀，還沒有證照，但更清楚自己不想做什麼。',
-        effects: { social: 2, happy: 3, skill: 1 }, money: 0, flagsAdd: ['explorer'], flagsRemove: [],
+        effects: { social: 2, happy: 3, skill: 1, finance: -1 }, money: 0, flagsAdd: ['explorer'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -1752,7 +1753,7 @@ window.GAME_EVENTS = [
       {
         text: '拿出打卡紀錄，禮貌地要求',
         result: '店長重新算給你。你的手心冒汗，但學會保護自己的權益。',
-        effects: { finance: 4, skill: 2, social: -1 }, money: 0.1, flagsAdd: ['brave_voice'], flagsRemove: [],
+        effects: { finance: 4, skill: 2, social: -1, literacy: 1 }, money: 0.1, flagsAdd: ['brave_voice'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -1766,7 +1767,7 @@ window.GAME_EVENTS = [
       {
         text: '打 1955 勞工專線詢問',
         result: '專線人員說明了你的權益，也教你怎麼談。你多花了一個下午，心裡踏實多了。',
-        effects: { skill: 4, finance: 3, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { skill: 4, finance: 3, health: -1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -1829,7 +1830,7 @@ window.GAME_EVENTS = [
         effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [
           { chance: 70, result: '風很涼，夜景很美。回程被警察攔下，兩家的爸媽都來了。', effects: { happy: 3, social: 1, health: -1, finance: -2 }, money: 0, flagsAdd: [], flagsRemove: [] },
-          { chance: 30, result: '轉彎時車子打滑，你的手臂骨折，休養了兩個月。沒有駕照，保險也不一定會賠。', effects: { health: -10, happy: -5, skill: -2 }, money: -2, flagsAdd: ['injury'], flagsRemove: [] }
+          { chance: 30, result: '轉彎時車子打滑，你的手臂骨折，休養了兩個月。沒有駕照，保險也不一定會賠。', effects: { health: -10, happy: -5, skill: -2 }, money: -2, flagsAdd: ['injury'], flagsRemove: [], healthCap: -12 }
         ],
         delayedEffects: []
       }
@@ -2281,14 +2282,14 @@ window.GAME_EVENTS = [
       {
         text: '關掉它，提醒朋友',
         result: '借帳戶可能變成詐騙幫手，會有法律責任。你還幫朋友躲過一次。',
-        effects: { finance: 3, social: 2, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { finance: 3, social: 2, happy: -1, literacy: 2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '先打 165 查證',
         result: '對方就是詐騙集團！你花了二十分鐘，保住了自己。',
-        effects: { finance: 4, skill: 2, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { finance: 4, skill: 2, health: -1, literacy: 4 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -2297,8 +2298,8 @@ window.GAME_EVENTS = [
         result: '你照著地址找到一間沒有招牌的辦公室。',
         effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [
-          { chance: 65, result: '現場的人要你交出存摺，你覺得不對勁，趕快藉故離開。', effects: { happy: -3, finance: 4, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { flagsAll: ['scam_aware'] }, chance: 25 }] },
-          { chance: 35, result: '你交出了帳戶，結果被警察找去說明，還花了好多錢處理。被騙的人也很難過，記得早點求助。', effects: { happy: -8, social: -3, finance: 5 }, money: -6, flagsAdd: ['scam_victim', 'scam_aware'], flagsRemove: [] }
+          { chance: 65, result: '現場的人要你交出存摺，你覺得不對勁，趕快藉故離開。', effects: { happy: -3, finance: 4, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { flagsAll: ['scam_aware'] }, chance: 25 }, { conditions: { stats: { literacy: { min: 45 } } }, chance: 20 }] },
+          { chance: 35, result: '你交出了帳戶，結果被警察找去說明，還花了好多錢處理。被騙的人也很難過，記得早點求助。', effects: { happy: -8, social: -3, finance: 5 }, money: -6, flagsAdd: ['scam_victim', 'scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 45 } } }, chance: -20 }] }
         ],
         delayedEffects: []
       }
@@ -2314,22 +2315,25 @@ window.GAME_EVENTS = [
       {
         text: '不加入，自己學基本知識',
         result: '你讀了幾本理財書，知道「穩賺不賠」通常是警訊。學習要花時間，沒有捷徑。',
-        effects: { finance: 6, skill: 2, happy: -1, social: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { finance: 6, skill: 2, happy: -1, social: -1, literacy: 4 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '勸朋友也退出',
         result: '朋友一開始不高興，後來新聞報導那個群組是詐騙，他請你吃了一頓飯。',
-        effects: { social: 3, finance: 3, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { social: 3, finance: 3, happy: -1, literacy: 2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '投一點點試水溫',
-        result: '帳面上賺了，卻怎麼都領不出來。三萬元消失了，換來一次很貴的教訓。',
-        effects: { finance: 5, happy: -5 }, money: -3, flagsAdd: ['scam_aware', 'scam_victim'], flagsRemove: [],
-        probability: [],
+        result: '你加入群組，照著指示下載了一個 App。',
+        effects: { finance: 2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [
+          { chance: 40, result: '你發現網址怪怪的，查證後立刻退出，還好錢沒有匯出去。', effects: { literacy: 4, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 45 } } }, chance: 35 }] },
+          { chance: 60, result: '帳面上賺了，卻怎麼都領不出來。三萬元消失了，換來一次很貴的教訓。', effects: { finance: 3, happy: -5, literacy: 4 }, money: -3, flagsAdd: ['scam_victim'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 45 } } }, chance: -35 }] }
+        ],
         delayedEffects: []
       }
     ]
@@ -2428,7 +2432,7 @@ window.GAME_EVENTS = [
     id: 'event_078', ageMin: 19, ageMax: 25,
     title: '回家的車票',
     text: '阿公打電話來：「有空回來吃飯嗎？」這週你本來要準備證照。',
-    conditions: { flagsAny: ['parents_close', 'family_grand'] },
+    conditions: { flagsAny: ['parents_close', 'family_grand', 'family_three'] },
     weight: 10, once: true,
     choices: [
       {
@@ -2494,14 +2498,14 @@ window.GAME_EVENTS = [
       {
         text: '先買單次票試一個月',
         result: '單次比較貴，但你發現自己比較喜歡慢跑，省下了年費。',
-        effects: { finance: 4, health: 2, happy: -1 }, money: -0.2, flagsAdd: ['exercise_habit'], flagsRemove: [],
+        effects: { finance: 4, health: 2, happy: -1, literacy: 1 }, money: -0.2, flagsAdd: ['exercise_habit'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '當場簽約',
         result: '前兩個月你很認真，後來只剩卡片躺在皮夾裡。簽約前可以先回家想一想。',
-        effects: { finance: 2, health: 2, happy: -1 }, money: -1.2, flagsAdd: [], flagsRemove: [],
+        effects: { finance: 2, health: 2, happy: -1, literacy: 2 }, money: -1.2, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -2883,21 +2887,21 @@ window.GAME_EVENTS = [
       {
         text: '買基本的醫療和意外險',
         result: '每年大約多花兩萬多元，平常好像沒感覺，出事時才知道它的用處。',
-        effects: { finance: 4, happy: -1 }, money: 0, flagsAdd: ['insurance'], flagsRemove: [],
+        effects: { finance: 4, happy: -1, literacy: 1 }, money: 0, flagsAdd: ['insurance'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '先靠健保和存款',
         result: '省下保費。健保能負擔很多，但遇到大事故時，要靠自己的存款補上。',
-        effects: { finance: 1, happy: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { finance: -1, happy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '聽推銷，買很貴的組合',
         result: '你沒看懂內容就簽名，後來花了一筆錢解約換成適合的。簽名前要先看懂。',
-        effects: { finance: 4, happy: -3 }, money: -3, flagsAdd: ['insurance'], flagsRemove: [],
+        effects: { finance: 4, happy: -3, literacy: 3 }, money: -3, flagsAdd: ['insurance'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -2920,10 +2924,10 @@ window.GAME_EVENTS = [
       {
         text: '只繳最低金額，其他慢慢還',
         result: '東西都買到了！但沒還的錢，一年利息大約要一成多，越滾越多。',
-        effects: { happy: 4, finance: -2 }, money: -5, flagsAdd: ['credit_debt'], flagsRemove: [],
+        effects: { happy: 4, finance: -2 }, money: 0, accounts: { debt: 5 }, flagsAdd: ['credit_debt'], flagsRemove: [],
         probability: [],
         delayedEffects: [
-          { years: 4, title: '卡債還在長大', text: '只繳最低金額，本金幾乎沒有減少，這幾年付了不少利息。', effects: { happy: -3, finance: 3 }, money: -3, flagsAdd: [], flagsRemove: [], conditions: { flagsAll: ['credit_debt'] } }
+          { years: 4, title: '卡債還在長大', text: '只繳最低金額，本金幾乎沒有減少，這幾年付了不少利息。', effects: { happy: -3, finance: 3 }, money: 0, flagsAdd: [], flagsRemove: [], conditions: { flagsAll: ['credit_debt'] } }
         ]
       },
       {
@@ -2975,21 +2979,21 @@ window.GAME_EVENTS = [
       {
         text: '列出清單，縮減開支還清',
         result: '你帶了一年的便當，也推掉很多聚會。繳清那天，你把帳單摺成紙飛機。',
-        effects: { finance: 7, happy: -3, social: -2 }, money: -6, flagsAdd: ['comeback'], flagsRemove: ['credit_debt'],
+        effects: { finance: 7, happy: -3, social: -2 }, money: 0, accounts: { cash: -6, debt: -6 }, flagsAdd: ['comeback'], flagsRemove: ['credit_debt'],
         probability: [],
         delayedEffects: []
       },
       {
         text: '跟銀行談較低利率的分期',
         result: '利息變少了，還要還三年，但每個月付得出來。',
-        effects: { finance: 4, happy: -1 }, money: 0, loan: { name: '卡債整合', amount: 8, rate: 6, years: 3 }, flagsAdd: [], flagsRemove: ['credit_debt'],
+        effects: { finance: 4, happy: -1 }, money: 0, accounts: { debt: -8 }, loan: { name: '卡債整合', amount: 8, rate: 6, years: 3 }, flagsAdd: [], flagsRemove: ['credit_debt'],
         probability: [],
         delayedEffects: []
       },
       {
         text: '先不管它',
         result: '你把帳單放進抽屜。看不到帳單，利息還是每天都在算。',
-        effects: { happy: -1, finance: -2 }, money: -4, flagsAdd: [], flagsRemove: [],
+        effects: { happy: -1, finance: -2 }, money: 0, accounts: { debt: 3 }, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -3004,9 +3008,9 @@ window.GAME_EVENTS = [
     choices: [
       {
         text: '長期投資很多公司的基金',
-        requires: { stats: { finance: { min: 35 } } }, lockedText: '需要財務觀念 35 以上，先弄懂再投資',
+        requires: { stats: { finance: { min: 35 }, literacy: { min: 35 } } }, lockedText: '需要財務觀念與識讀力都在 35 以上，先弄懂再投資',
         result: '有些年漲、有些年跌，你約定好不用急用的錢，也不天天看。',
-        effects: { finance: 4, happy: -1, skill: 1 }, money: 0, flagsAdd: ['invest_index'], flagsRemove: [],
+        effects: { finance: 4, happy: -1, skill: 1, literacy: 1 }, money: 0, transfer: { from: 'save', to: 'invest', percent: 40 }, flagsAdd: ['invest_index'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -3023,7 +3027,7 @@ window.GAME_EVENTS = [
       {
         text: '放在銀行定存',
         result: '利息不多，物價上漲時會有點追不上，但你睡得很安穩。',
-        effects: { finance: 2, happy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { finance: 2, happy: 2, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -3039,21 +3043,21 @@ window.GAME_EVENTS = [
       {
         text: '每週花兩個晚上學',
         result: '你把重複的工作交給它，自己負責檢查和判斷。追劇進度落後很多。',
-        effects: { skill: 5, finance: 1, happy: -1, health: -1 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
+        effects: { skill: 5, finance: 1, happy: -1, health: -1, literacy: 3 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '和同事組學習小組',
         result: '大家互相教，進度慢一點，但沒有人被丟下。',
-        effects: { social: 4, skill: 3, health: -1 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
+        effects: { social: 4, skill: 3, health: -1, literacy: 2 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '用原本熟悉的方法',
         result: '你的老方法很穩，暫時也不需要重新適應。',
-        effects: { happy: 2, health: 1, skill: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { happy: 2, health: 1, skill: -2, literacy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -3195,7 +3199,7 @@ window.GAME_EVENTS = [
         effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [
           { chance: 65, result: '你全身濕透，總算平安到家。心跳快得像打鼓。', effects: { health: -2, happy: 1 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { flagsAll: ['driving_safe'] }, chance: 25 }] },
-          { chance: 35, result: '你滑倒了，腳骨裂開。雨天煞車距離比較長，這次休養了六個星期。', effects: { health: -9, happy: -4 }, money: -6, flagsAdd: ['injury'], flagsRemove: [], insurable: true, adjust: [{ conditions: { flagsAll: ['driving_safe'] }, chance: -25 }] }
+          { chance: 35, result: '你滑倒了，腳骨裂開。雨天煞車距離比較長，這次休養了六個星期。', effects: { health: -9, happy: -4 }, money: -6, flagsAdd: ['injury'], flagsRemove: [], insurable: true, adjust: [{ conditions: { flagsAll: ['driving_safe'] }, chance: -25 }], healthCap: -10 }
         ],
         delayedEffects: []
       },
@@ -3218,7 +3222,7 @@ window.GAME_EVENTS = [
       {
         text: '記帳三個月，找出漏洞',
         result: '你發現每天的小零食和訂閱加起來好多。少了一些享受，開始還得動了。',
-        effects: { finance: 7, happy: -2 }, money: 4, flagsAdd: ['saving_habit'], flagsRemove: [],
+        effects: { finance: 7, happy: -2 }, money: 2, flagsAdd: ['saving_habit'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -3231,8 +3235,8 @@ window.GAME_EVENTS = [
       },
       {
         text: '找免費的理財諮詢',
-        result: '諮詢人員沒有責怪你，還幫你談到比較低的利率。你花了幾個下午整理資料。',
-        effects: { finance: 6, happy: 2, social: 1, health: -1 }, money: 5, flagsAdd: ['asks_help', 'comeback'], flagsRemove: [],
+        result: '諮詢人員沒有責怪你，還幫你和銀行協商，減少了一部分欠款。不過信用紀錄會受影響好幾年。',
+        effects: { finance: 6, happy: 2, social: 1, health: -1 }, money: 0, relief: 25, flagsAdd: ['asks_help', 'comeback'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -3285,7 +3289,7 @@ window.GAME_EVENTS = [
       {
         text: '跟主管談加薪',
         result: '你準備了資料才開口，加了一點點，手心全是汗。',
-        effects: { finance: 3, skill: 2, health: -1 }, money: 2, flagsAdd: ['brave_voice'], flagsRemove: [],
+        effects: { finance: 3, skill: 2, health: -1, literacy: 1 }, money: 2, flagsAdd: ['brave_voice'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -3359,8 +3363,8 @@ window.GAME_EVENTS = [
       },
       {
         text: '當作興趣就好',
-        result: '不用管成本和訂單，做的時候還是很快樂。',
-        effects: { happy: 4, skill: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        result: '少了一個賺錢的機會，但不用管成本和訂單，做的時候還是很快樂。',
+        effects: { happy: 4, skill: 1, finance: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -3399,7 +3403,7 @@ window.GAME_EVENTS = [
       {
         text: '拿出合約，寄正式通知',
         result: '錢收回來了，那位客人也不再找你。你決定以後都先簽約。',
-        effects: { finance: 5, social: -2, skill: 1 }, money: 1, flagsAdd: [], flagsRemove: [],
+        effects: { finance: 5, social: -2, skill: 1, literacy: 2 }, money: 1, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -3489,8 +3493,9 @@ window.GAME_EVENTS = [
     choices: [
       {
         text: '查租賃契約，寫訊息正式要求',
+        requires: { stats: { literacy: { min: 40 } } }, lockedText: '需要識讀力 40 以上，才看得懂租賃契約',
         result: '你把契約讀了兩遍。房東三天後找人來修，語氣有點冷。',
-        effects: { skill: 3, finance: 3, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { skill: 3, finance: 3, social: -1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -3744,7 +3749,7 @@ window.GAME_EVENTS = [
       },
       {
         text: '用 AI 和新工具轉職',
-        requires: { flagsAll: ['ai_skill'] }, lockedText: '需要先學過 AI 等新工具',
+        requires: { flagsAll: ['ai_skill'], stats: { literacy: { min: 40 } } }, lockedText: '需要會用新工具，而且識讀力 40 以上',
         result: '以前花時間學的東西，現在幫你打開了一扇門。你很快找到新工作，要適應新的團隊。',
         effects: { skill: 3, finance: 2, social: -2 }, money: 8, flagsAdd: ['layoff', 'comeback'], flagsRemove: [],
         probability: [],
@@ -3871,8 +3876,8 @@ window.GAME_EVENTS = [
       },
       {
         text: '維持一家店，做好品質',
-        result: '你每天還是認得每位熟客，收入穩定，也準時打烊。',
-        effects: { happy: 4, social: 3, finance: 2 }, money: 12, flagsAdd: ['founder_win'], flagsRemove: [],
+        result: '你每天還是認得每位熟客，錯過了擴大的機會，但收入穩定，也準時打烊。',
+        effects: { happy: 4, social: 3, finance: 1, skill: -1 }, money: 12, flagsAdd: ['founder_win'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -3925,14 +3930,14 @@ window.GAME_EVENTS = [
       {
         text: '做復健，學正確的運動',
         result: '每週兩次，三個月後好多了。你變成朋友圈裡的伸展小老師。',
-        effects: { health: 6, skill: 1, happy: -1 }, money: -2, insurable: true, flagsAdd: ['regular_check'], flagsRemove: [],
+        effects: { health: 6, skill: 1, happy: -1 }, money: -2, healthCap: 8, insurable: true, flagsAdd: ['regular_check'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '貼藥布，忍一忍',
         result: '工作沒停，痛也沒停。',
-        effects: { health: -4, skill: 1, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { health: -4, skill: 1, happy: -2 }, money: 0, healthCap: -3, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -4001,14 +4006,14 @@ window.GAME_EVENTS = [
       {
         text: '先問醫生或藥師',
         result: '藥師說它不能治病，還可能和藥物互相影響。你花了一點時間，省下一大筆錢。',
-        effects: { skill: 3, finance: 4, health: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { skill: 3, finance: 4, health: 1, happy: -1, literacy: 3 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '買來試試',
         result: '味道像果汁，效果也像果汁。治病還是要找醫生。',
-        effects: { finance: 3, happy: -2, health: -1 }, money: -1, flagsAdd: [], flagsRemove: [],
+        effects: { finance: 3, happy: -2, health: -1, literacy: 2 }, money: -1, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -4060,17 +4065,17 @@ window.GAME_EVENTS = [
     choices: [
       {
         text: '付 150 萬元頭期款，貸款買小宅',
-        requires: { money: { min: 150 } }, lockedText: '需要存款 150 萬元以上當頭期款',
+        requires: { money: { min: 150 }, flagsNone: ['credit_bad'] }, lockedText: '需要現金加存款 150 萬元以上（扣掉負債），而且信用良好',
         result: '你有自己的家了！也背了三十年的房貸，每個月都要準時還。',
-        effects: { happy: 4, finance: 3, health: -1 }, money: -150, loan: { name: '房屋貸款', amount: 500, rate: 2.3, years: 30 }, flagsAdd: ['home_own'], flagsRemove: [],
+        effects: { happy: 4, finance: 3, health: -1 }, money: -150, house: 650, loan: { name: '房屋貸款', amount: 500, rate: 2.3, years: 30 }, flagsAdd: ['home_own'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '付 70 萬元頭期款，貸款買郊區老房子',
-        requires: { money: { min: 70 } }, lockedText: '需要存款 70 萬元以上當頭期款',
+        requires: { money: { min: 70 }, flagsNone: ['credit_bad'] }, lockedText: '需要現金加存款 70 萬元以上（扣掉負債），而且信用良好',
         result: '牆壁要自己刷，通勤變久。利息加起來是一筆不小的錢，但它是你的。',
-        effects: { happy: 3, finance: 3, health: -3 }, money: -70, loan: { name: '房屋貸款', amount: 380, rate: 2.4, years: 30 }, flagsAdd: ['home_own'], flagsRemove: [],
+        effects: { happy: 3, finance: 3, health: -3 }, money: -70, house: 450, loan: { name: '房屋貸款', amount: 380, rate: 2.4, years: 30 }, flagsAdd: ['home_own'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -4160,14 +4165,14 @@ window.GAME_EVENTS = [
       {
         text: '認真改變作息',
         result: '你每天十一點前關燈，少看了很多影集。半年後，數字慢慢變好。',
-        effects: { health: 6, happy: -2, skill: 1 }, money: 0, flagsAdd: ['regular_check', 'comeback'], flagsRemove: ['late_sleep', 'screen_heavy'],
+        effects: { health: 6, happy: -2, skill: 1 }, money: 0, flagsAdd: ['regular_check', 'comeback'], flagsRemove: ['late_sleep', 'screen_heavy', 'addict_phone'],
         probability: [],
         delayedEffects: []
       },
       {
         text: '一次改一點點',
         result: '先從晚餐少喝含糖飲料開始。進步很慢，但沒有放棄。',
-        effects: { health: 3, happy: 1 }, money: 0, flagsAdd: ['regular_check'], flagsRemove: [],
+        effects: { health: 3, happy: -1 }, money: 0, flagsAdd: ['regular_check'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -4190,21 +4195,21 @@ window.GAME_EVENTS = [
       {
         text: '報名課程，從頭學',
         result: '同學都比你年輕，你問了最多問題，也進步最多。',
-        effects: { skill: 6, happy: -1, health: -1 }, money: 0, flagsAdd: ['ai_skill', 'late_learn'], flagsRemove: [],
+        effects: { skill: 6, happy: -1, health: -1, literacy: 3 }, money: 0, flagsAdd: ['ai_skill', 'late_learn'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '請年輕同事教你',
         result: '他教你工具，你教他怎麼和客戶說話。',
-        effects: { social: 4, skill: 3, health: -1 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
+        effects: { social: 4, skill: 3, health: -1, literacy: 1 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '繼續用熟悉的方法',
         result: '少了學習的壓力，做事慢了一些，有時得請人幫忙。',
-        effects: { happy: 2, health: 1, skill: -3 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { happy: 2, health: 1, skill: -3, literacy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -4282,7 +4287,7 @@ window.GAME_EVENTS = [
       {
         text: '調整工作量，好好休養三個月',
         result: '收入少了一段時間，臉色慢慢紅潤起來。',
-        effects: { health: 11, happy: 2, skill: -2 }, money: -8, flagsAdd: ['comeback'], flagsRemove: [],
+        effects: { health: 11, happy: 2, skill: -2 }, money: -8, flagsAdd: ['comeback'], flagsRemove: ['burnout'],
         probability: [],
         delayedEffects: []
       },
@@ -4314,15 +4319,15 @@ window.GAME_EVENTS = [
         result: '你把工作交給同事，住進病房。',
         effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [
-          { chance: 75, result: '治療很順利，頭髮慢慢長回來，你開始珍惜每一個普通的早晨。', effects: { health: -3, happy: 1, social: 3 }, money: -15, flagsAdd: ['major_illness', 'recovered'], flagsRemove: [], insurable: true, adjust: [{ conditions: { flagsAll: ['regular_check'] }, chance: 15 }, { conditions: { flagsAll: ['exercise_habit'] }, chance: 5 }] },
-          { chance: 25, result: '治療比預期久，你瘦了很多，身邊的人輪流陪著你。', effects: { health: -9, happy: -3, social: 4 }, money: -28, flagsAdd: ['major_illness', 'recovered'], flagsRemove: [], insurable: true, adjust: [{ conditions: { flagsAll: ['regular_check'] }, chance: -15 }] }
+          { chance: 75, result: '治療很順利，頭髮慢慢長回來，你開始珍惜每一個普通的早晨。', effects: { health: -3, happy: 1, social: 3 }, money: -15, flagsAdd: ['major_illness', 'recovered'], flagsRemove: [], insurable: true, adjust: [{ conditions: { flagsAll: ['regular_check'] }, chance: 15 }, { conditions: { flagsAll: ['exercise_habit'] }, chance: 5 }], healthCap: -6 },
+          { chance: 25, result: '治療比預期久，你瘦了很多，身邊的人輪流陪著你。', effects: { health: -9, happy: -3, social: 4 }, money: -28, flagsAdd: ['major_illness', 'recovered'], flagsRemove: [], insurable: true, adjust: [{ conditions: { flagsAll: ['regular_check'] }, chance: -15 }], healthCap: -12 }
         ],
         delayedEffects: []
       },
       {
         text: '邊工作邊治療',
         result: '收入沒有斷，你常常在回診的路上回訊息。身體恢復得比較慢。',
-        effects: { health: -9, skill: 1, happy: -4 }, money: -10, insurable: true, flagsAdd: ['major_illness'], flagsRemove: [],
+        effects: { health: -9, skill: 1, happy: -4 }, money: -10, healthCap: -12, insurable: true, flagsAdd: ['major_illness'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -4434,14 +4439,14 @@ window.GAME_EVENTS = [
       {
         text: '先抱抱他，再說你自己的故事',
         result: '你說起當年的經驗，他終於哭出來。你們一起打了 165。',
-        effects: { social: 6, happy: 1, finance: 3, health: -1 }, money: 0, flagsAdd: ['family_time'], flagsRemove: [],
+        effects: { social: 6, happy: 1, finance: 3, health: -1, literacy: 1 }, money: 0, flagsAdd: ['family_time'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '一起整理證據去報案',
         result: '花了整個下午，錢不一定拿得回來，但孩子學會了怎麼處理。',
-        effects: { skill: 3, finance: 3, social: 2, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { skill: 3, finance: 3, social: 2, happy: -2, literacy: 3 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -4487,14 +4492,14 @@ window.GAME_EVENTS = [
       {
         text: '掛掉，直接打給家人確認',
         result: '家人正在吃麵。以前學到的警覺幫了大忙，你手心都是汗。',
-        effects: { finance: 3, social: 1, happy: -1, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { finance: 3, social: 1, happy: -1, health: -1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '打 165，並教鄰居怎麼分辨',
         result: '你在社區辦了一場小講座，好幾位長輩抄了筆記。',
-        effects: { social: 5, finance: 3, health: -1 }, money: 0, flagsAdd: ['volunteer'], flagsRemove: [],
+        effects: { social: 5, finance: 3, health: -1, literacy: 3 }, money: 0, flagsAdd: ['volunteer'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }
@@ -4510,7 +4515,7 @@ window.GAME_EVENTS = [
       {
         text: '先掛掉，查官方電話再問',
         result: '銀行說沒有這回事。你坐在椅子上，喝了好大一杯水。',
-        effects: { finance: 5, happy: -2, skill: 1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { finance: 5, happy: -2, skill: 1, literacy: 4 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -4519,8 +4524,8 @@ window.GAME_EVENTS = [
         result: '你急急忙忙走到銀行。',
         effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [
-          { chance: 50, result: '櫃員發現不對，把你攔了下來。還好有人多問一句。', effects: { finance: 6, happy: -4 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [] },
-          { chance: 50, result: '二十萬元被轉走了。你很自責，但該被責怪的是騙人的人。報案和找家人談很重要。', effects: { finance: 6, happy: -8 }, money: -20, flagsAdd: ['scam_aware', 'scam_victim'], flagsRemove: [] }
+          { chance: 50, result: '櫃員發現不對，把你攔了下來。還好有人多問一句。', effects: { finance: 6, happy: -4 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 45 } } }, chance: 30 }] },
+          { chance: 50, result: '二十萬元被轉走了。你很自責，但該被責怪的是騙人的人。報案和找家人談很重要。', effects: { finance: 6, happy: -8 }, money: -20, flagsAdd: ['scam_aware', 'scam_victim'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 45 } } }, chance: -30 }] }
         ],
         delayedEffects: []
       }
@@ -4626,7 +4631,7 @@ window.GAME_EVENTS = [
       {
         text: '手機與 AI 應用',
         result: '你把老照片修復得好清楚，還教隔壁阿伯訂車票。眼睛有點累。',
-        effects: { skill: 6, social: 2, health: -2 }, money: 0, flagsAdd: ['ai_skill', 'late_learn'], flagsRemove: [],
+        effects: { skill: 6, social: 2, health: -2, literacy: 4 }, money: 0, flagsAdd: ['ai_skill', 'late_learn'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -4656,7 +4661,7 @@ window.GAME_EVENTS = [
       {
         text: '拒絕當保證人，但陪他找協助',
         result: '氣氛有點僵。當保證人代表他還不出錢時，要由你來還。你守住了家人的生活。',
-        effects: { finance: 5, social: -2, skill: 1 }, money: 0, flagsAdd: ['boundaries'], flagsRemove: [],
+        effects: { finance: 5, social: -2, skill: 1, literacy: 2 }, money: 0, flagsAdd: ['boundaries'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -4718,15 +4723,15 @@ window.GAME_EVENTS = [
     choices: [
       {
         text: '找社會局和銀行一起協商',
-        result: '你帶著緊張走進去，帶著一張清楚的還款表走出來。求助不丟臉。',
-        effects: { finance: 6, happy: 2, social: 1, health: -1 }, money: 12, flagsAdd: ['asks_help', 'comeback'], flagsRemove: [],
+        result: '你帶著緊張走進去，帶著一張清楚的還款表走出來。求助不丟臉。不過，信用紀錄會留下痕跡。',
+        effects: { finance: 6, happy: 2, social: 1, health: -1 }, money: 0, relief: 60, flagsAdd: ['asks_help', 'comeback'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '請家人一起想辦法',
         result: '說出口很難。家人說：「早點告訴我們就好了。」',
-        effects: { social: 4, finance: 3, happy: -1 }, money: 10, flagsAdd: ['comeback'], flagsRemove: [],
+        effects: { social: 4, finance: 3, happy: -1 }, money: 6, flagsAdd: ['comeback'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -5109,7 +5114,7 @@ window.GAME_EVENTS = [
       {
         text: '先帶資料回家慢慢看',
         result: '你讀了三遍，圈出想問醫生的問題。',
-        effects: { skill: 4, happy: -1, health: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { skill: 4, happy: -1, health: 1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -5169,14 +5174,14 @@ window.GAME_EVENTS = [
       {
         text: '賣掉一半，換成存款',
         result: '你睡得比較好，也少賺了後來回升的部分。',
-        effects: { finance: 2, happy: 1 }, money: -5, flagsAdd: [], flagsRemove: [],
+        effects: { finance: 2, happy: 1 }, money: 0, transfer: { from: 'invest', to: 'save', percent: 50 }, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '全部賣掉',
         result: '虧損變成了真的，不過你不用再看新聞了。',
-        effects: { finance: 1, happy: 2 }, money: -12, flagsAdd: [], flagsRemove: ['invest_index'],
+        effects: { finance: 1, happy: 2 }, money: 0, transfer: { from: 'invest', to: 'save', percent: 100 }, flagsAdd: [], flagsRemove: ['invest_index'],
         probability: [],
         delayedEffects: []
       }
@@ -5282,14 +5287,14 @@ window.GAME_EVENTS = [
       {
         text: '認真學，做筆記',
         result: '你把步驟寫成十二張小卡。後來你變成群組裡最會用貼圖的人。',
-        effects: { skill: 5, social: 3, health: -1 }, money: 0, flagsAdd: ['late_learn', 'ai_skill'], flagsRemove: [],
+        effects: { skill: 5, social: 3, health: -1, literacy: 3 }, money: 0, flagsAdd: ['late_learn', 'ai_skill'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '學最需要的兩個功能',
         result: '打電話和看照片，這樣就夠了。',
-        effects: { social: 3, happy: 2, skill: 1, finance: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { social: 3, happy: 2, skill: 1, finance: -1, literacy: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
@@ -5342,22 +5347,25 @@ window.GAME_EVENTS = [
       {
         text: '掛掉電話，告訴鄰居',
         result: '你在公布欄貼了一張大大的提醒。真的中獎，不會先要你付錢。',
-        effects: { finance: 4, social: 3, happy: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        effects: { finance: 4, social: 3, happy: -1, literacy: 2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '請家人幫忙確認',
         result: '家人花了十分鐘查證，果然是騙人的。多問一個人，就多一層保護。',
-        effects: { finance: 3, social: 3, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        effects: { finance: 3, social: 3, skill: -1, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       },
       {
         text: '先匯一點點試試看',
-        result: '五萬元不見了。你很難過，家人沒有責怪你，陪你去報案。',
-        effects: { finance: 4, happy: -6, social: 1 }, money: -5, flagsAdd: ['scam_aware'], flagsRemove: [],
-        probability: [],
+        result: '你走到超商，準備繳「手續費」。',
+        effects: { finance: 2 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [
+          { chance: 40, result: '店員問你要匯給誰，你想了想，把錢收回口袋。', effects: { literacy: 4, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 45 } } }, chance: 35 }] },
+          { chance: 60, result: '五萬元不見了。你很難過，家人沒有責怪你，陪你去報案。', effects: { happy: -6, social: 1, literacy: 3 }, money: -5, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 45 } } }, chance: -35 }] }
+        ],
         delayedEffects: []
       }
     ]
@@ -5712,9 +5720,9 @@ window.GAME_EVENTS = [
     ]
   },
   {
-    id: 'event_186', ageMin: 85, ageMax: 85, milestone: 'final',
+    id: 'event_186', ageMin: 72, ageMax: 85, milestone: 'final',
     title: '給後來的人',
-    text: '八十五歲生日，大家請你說幾句話。你看著窗外的光，想起一路上的選擇。',
+    text: '生日這天，大家請你說幾句話。你看著窗外的光，想起一路上的選擇。',
     conditions: {},
     weight: 10, once: true,
     choices: [
@@ -5736,6 +5744,859 @@ window.GAME_EVENTS = [
         text: '「還有好多事，我想試試看！」',
         result: '大家都笑了。你已經開始計畫明天。',
         effects: { skill: 3, happy: 3 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_187', ageMin: 10, ageMax: 15,
+    title: '嚇人的轉傳訊息',
+    text: '群組傳來一則消息：「明天全台停課！快轉給十個人！」沒有寫是誰說的。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '查官方網站再決定',
+        result: '沒有停課。你花了十分鐘查證，也比別人晚一點回訊息。',
+        effects: { literacy: 5, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先轉給朋友提醒大家',
+        result: '大家一陣混亂，有人真的沒帶作業。你道歉了，也記住先看來源。',
+        effects: { literacy: 3, social: -3, happy: -1, skill: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '問老師怎麼分辨',
+        result: '老師教你看日期、看來源、比對另一則新聞。你少玩了一節下課。',
+        effects: { literacy: 4, skill: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_188', ageMin: 13, ageMax: 18,
+    title: 'AI 說得好像真的',
+    text: '你問 AI 一個歷史問題，它回答得很順，但和課本不一樣。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '找兩個可靠的來源比對',
+        result: 'AI 把年代弄錯了。你多花半小時，學會「說得順」不等於「說得對」。',
+        effects: { literacy: 6, skill: 1, health: -1, happy: -1 }, money: 0, flagsAdd: ['ai_skill'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '直接相信 AI',
+        result: '報告很快寫完，老師圈出三個錯誤。你重寫了一次。',
+        effects: { happy: 2, skill: -2, literacy: 2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '不用 AI，只看課本',
+        result: '答案是對的，過程有點慢，也少了一次練習查證的機會。',
+        effects: { skill: 3, literacy: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_189', ageMin: 16, ageMax: 24,
+    title: '合約上的小字',
+    text: '手機店員說新方案「幾乎免費」，請你馬上簽名。合約有四頁。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '逐條看完再決定',
+        requires: { stats: { literacy: { min: 42 } } }, lockedText: '需要識讀力 42 以上，才看得懂重點條款',
+        result: '你發現要綁約三年，提前解約要賠錢。你改選便宜的舊機，少了一支新手機。',
+        effects: { literacy: 4, finance: 3, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '帶回家請大人一起看',
+        result: '店員有點不耐煩，你還是把合約帶走了。大家一起找到兩個隱藏費用。',
+        effects: { literacy: 3, finance: 2, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '相信店員，直接簽',
+        result: '你翻到最後一頁，很快簽了名。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 60, result: '新手機很好用，只是每個月的費用比想像中高。', effects: { happy: 3, finance: -1 }, money: -1.5, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 42 } } }, chance: 20 }] },
+          { chance: 40, result: '你想解約時才發現要付違約金。簽名前看不懂，可以先不要簽。', effects: { happy: -3, literacy: 4 }, money: -3, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 42 } } }, chance: -20 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_190', ageMin: 25, ageMax: 55,
+    title: '主管的視訊電話',
+    text: '「主管」用視訊要你馬上匯公司的錢。臉和聲音都很像，但嘴巴怪怪的。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '掛掉，用公司電話確認',
+        result: '主管根本沒有打。那是 AI 合成的影片。你緊張到流汗，也擋下一場詐騙。',
+        effects: { literacy: 5, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '問一個只有本人知道的問題',
+        requires: { stats: { literacy: { min: 50 } } }, lockedText: '需要識讀力 50 以上，才想得到這個方法',
+        result: '對方答不出來就掛斷了。你把方法教給同事，那天多忙了兩小時。',
+        effects: { literacy: 3, social: 3, health: -1 }, money: 0, flagsAdd: ['scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '怕被罵，趕快照做',
+        result: '你急急忙忙打開匯款系統。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 45, result: '財務同事多問了一句，匯款被攔下來了。你嚇出一身冷汗。', effects: { literacy: 5, happy: -3 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 50 } } }, chance: 30 }] },
+          { chance: 55, result: '錢被轉走了，你也要負擔一部分損失。騙人的技術越來越像真的，多確認一次不是不禮貌。', effects: { literacy: 6, happy: -6 }, money: -12, flagsAdd: ['scam_victim', 'scam_aware'], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 50 } } }, chance: -30 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_191', ageMin: 36, ageMax: 70,
+    title: '家族群組的神奇療法',
+    text: '長輩在群組傳：「喝這個就不用吃藥！」已經有三個人說要試。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '查證後溫和地回覆',
+        result: '你附上醫院的說明。長輩先不太高興，隔天私下說謝謝。',
+        effects: { literacy: 4, social: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '打電話陪長輩聊一聊',
+        result: '你沒有急著糾正，先聽他說身體哪裡不舒服。電話講了一小時。',
+        effects: { social: 4, literacy: 2, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '不想吵架，當作沒看到',
+        result: '群組很平靜。後來有人停藥後不舒服去看醫生，你心裡悶悶的。',
+        effects: { happy: -2, literacy: 1, health: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_192', ageMin: 24, ageMax: 45,
+    title: '簽約之前',
+    text: '新工作的合約寫著「責任制」和「離職要賠償」，人資說大家都這樣簽。',
+    conditions: {},
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '指出有問題的條款',
+        requires: { stats: { literacy: { min: 50 } } }, lockedText: '需要識讀力 50 以上，才看得出哪裡不合理',
+        result: '公司改了兩條。談的時候你很緊張，之後上班安心多了。',
+        effects: { literacy: 3, finance: 3, health: 1, happy: -1 }, money: 3, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請懂法律的朋友看',
+        result: '朋友看出兩個陷阱。你請他吃了一頓飯，也晚了三天才回覆公司。',
+        effects: { literacy: 3, social: 2 }, money: -0.3, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先簽再說',
+        result: '你沒有問問題，直接簽了名。',
+        effects: {}, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [
+          { chance: 55, result: '工作很忙，合約沒有真的造成麻煩。', effects: { skill: 2, health: -2 }, money: 0, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 50 } } }, chance: 15 }] },
+          { chance: 45, result: '你想離開時，才發現談起來很困難，賠了一筆錢。', effects: { literacy: 5, happy: -4 }, money: -6, flagsAdd: [], flagsRemove: [], adjust: [{ conditions: { stats: { literacy: { min: 50 } } }, chance: -15 }] }
+        ],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_193', ageMin: 11, ageMax: 22,
+    title: '放不下的手機',
+    text: '手機不在身邊時，你會心慌。你已經連續三天忘了吃晚餐。',
+    conditions: { flagsAll: ['addict_phone'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '和家人約定，每天放進盒子兩小時',
+        result: '第一週非常難熬。第三週，你發現晚上的時間變長了。',
+        effects: { health: 4, happy: -2, social: 2 }, money: 0, flagsAdd: [], flagsRemove: ['addict_phone', 'screen_heavy', 'late_sleep'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '找輔導老師一起訂計畫',
+        result: '原來你是無聊和擔心時才一直滑。你少看很多影片，多了能聊天的人。',
+        effects: { literacy: 2, happy: -1, health: 3 }, money: 0, flagsAdd: ['asks_help'], flagsRemove: ['addict_phone', 'screen_heavy'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '再滑一下就好',
+        result: '影片很好笑，天亮了你還沒睡。',
+        effects: { happy: 3, health: -4, skill: -3 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_194', ageMin: 23, ageMax: 65,
+    title: '被手機切碎的晚上',
+    text: '家人跟你說話時，你常常只回「嗯」。你算了一下，一天滑了六小時。',
+    conditions: { flagsAll: ['addict_phone'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '晚上八點後關掉通知',
+        result: '你錯過一些訊息，卻久違地聽完了一個完整的故事。',
+        effects: { social: 4, health: 3, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: ['addict_phone', 'screen_heavy'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '和朋友一起挑戰不滑手機',
+        result: '有人第二天就放棄，你們互相取笑、互相提醒。',
+        effects: { social: 4, health: 2, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: ['addict_phone', 'screen_heavy', 'late_sleep'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '工作需要，沒辦法',
+        result: '訊息回得很快，肩頸越來越硬。',
+        effects: { skill: 2, health: -4, social: -3 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_195', ageMin: 23, ageMax: 66,
+    title: '被迫停下來的日子',
+    text: '早上醒來，你的身體像灌了鉛。醫生寫下：「過勞，需要休息。」',
+    conditions: { flagsAll: ['burnout'] },
+    weight: 10, once: false,
+    choices: [
+      {
+        text: '好好請假，重新安排工作',
+        result: '你睡了一個星期，也把不急的事刪掉。收入少了一截。',
+        effects: { health: 9, happy: 7, skill: -1 }, money: -3, flagsAdd: ['boundaries'], flagsRemove: ['burnout'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '減少工作量，每天散步',
+        result: '同事分擔了一些工作，你欠了好幾份人情。身體慢慢回來。',
+        effects: { health: 7, happy: 5, social: -2 }, money: 0, flagsAdd: ['exercise_habit'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '喝提神飲料撐著',
+        result: '工作沒有停下來，身體的警報也沒有停下來。',
+        effects: { skill: 2, health: -6, happy: -3 }, money: 3, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_196', ageMin: 24, ageMax: 75,
+    title: '利息追著你跑',
+    text: '這個月剛還完，下個月又不夠用。原來你一直在還利息，本金沒有變少。',
+    conditions: { flagsAll: ['debt_spiral'] },
+    weight: 10, once: false,
+    choices: [
+      {
+        text: '找銀行做債務協商',
+        result: '利息和本金減少了，你終於能喘口氣。但信用紀錄會留下好幾年，借錢會變貴。',
+        effects: { finance: 5, happy: 3, literacy: 1 }, money: 0, relief: 45, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '賣掉用不到的東西，全力還債',
+        result: '你賣掉收藏和機車，家裡空了一角，欠款也少了一截。',
+        effects: { finance: 5, happy: -3 }, money: 8, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '再借新的還舊的',
+        result: '眼前過關了，但新的借款利息更高。洞被挖得更深。',
+        effects: { finance: -1, happy: 1 }, money: 0, accounts: { debt: 6 }, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_197', ageMin: 24, ageMax: 62,
+    title: '被退件的申請',
+    text: '你想辦一張新卡，銀行說：「你的信用紀錄還沒有恢復。」',
+    conditions: { flagsAll: ['credit_bad'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '每期帳單都準時繳',
+        result: '你把所有帳單設成自動繳款，花錢變得很小心。信用是一點一點補回來的。',
+        effects: { finance: 5, literacy: 1, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請專業的人看信用報告',
+        requires: { stats: { literacy: { min: 45 } } }, lockedText: '需要識讀力 45 以上，才看得懂信用報告',
+        result: '你發現有一筆已還清的欠款沒有更新，改正後，紀錄恢復得比較快。跑了三趟銀行。',
+        effects: { literacy: 3, finance: 4, health: -1 }, money: 0, flagsAdd: [], flagsRemove: ['credit_bad'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '找「保證過件」的廣告',
+        result: '對方要先收手續費，之後就消失了。急著用錢的時候，最容易被騙。',
+        effects: { literacy: 4, happy: -4 }, money: -3, flagsAdd: ['scam_victim', 'scam_aware'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_198', ageMin: 36, ageMax: 84,
+    title: '不一樣的速度',
+    text: '身體有些事做不到了。你坐在窗邊，想著接下來的日子。',
+    conditions: { flagsAll: ['disabled'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '認真復健，慢慢練習',
+        result: '復健很痛。三個月後，你自己走到了巷口的早餐店。',
+        effects: { health: 7, happy: 3, social: -1 }, money: -3, healthCap: 6, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '學用輔具，重新安排家裡',
+        result: '你申請了補助，把門檻拆掉。花了一筆錢，生活又能自己作主。',
+        effects: { happy: 6, health: 3 }, money: -4, flagsAdd: ['accept_help'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '參加同伴支持團體',
+        result: '有人跟你說：「我懂。」你去一趟要花半天，但每次都想再去。',
+        effects: { social: 7, happy: 5, health: -1 }, money: 0, flagsAdd: ['accept_help'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_199', ageMin: 24, ageMax: 84,
+    title: '出院之後',
+    text: '出院那天，護理師說：「這次是警告，下次要早點來。」',
+    conditions: { flagsAll: ['hospitalized'], flagsNone: ['disabled'] },
+    weight: 10, once: false,
+    choices: [
+      {
+        text: '改變作息，定期回診',
+        result: '你把聚餐減少了一半，藥盒和運動鞋放在門口。',
+        effects: { health: 8, social: -1 }, money: 0, flagsAdd: ['regular_check'], flagsRemove: ['hospitalized', 'late_sleep'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請家人朋友提醒自己',
+        result: '每天都有人問你吃飯了沒。有點煩，也很溫暖。',
+        effects: { health: 5, social: 4, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: ['hospitalized'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '回到原本的生活',
+        result: '日子很快又忙了起來，你把警告忘在抽屜裡。',
+        effects: { skill: 1, happy: 2, health: -3 }, money: 0, flagsAdd: [], flagsRemove: ['hospitalized'],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_200', ageMin: 24, ageMax: 84,
+    title: '安靜很久的電話',
+    text: '你翻著通訊錄，發現已經半年沒有和誰好好說話。',
+    conditions: { flagsAll: ['isolated'] },
+    weight: 10, once: false,
+    choices: [
+      {
+        text: '打給一位老朋友',
+        result: '電話接通時你差點說不出話。朋友說：「你終於打來了。」',
+        effects: { social: 9, happy: 4, health: -1 }, money: 0, flagsAdd: ['good_friend'], flagsRemove: ['isolated'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '去社區活動中心走走',
+        result: '第一次去很尷尬，你想提早走。第二次，有人記得你的名字。',
+        effects: { social: 7, happy: 3, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: ['isolated'],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '再過一陣子吧',
+        result: '你還沒有準備好。這樣也可以，只是夜晚有點長。',
+        effects: { happy: -1, skill: 1, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_201', ageMin: 29, ageMax: 80,
+    title: '一個人的餐桌',
+    text: '桌子還是那張桌子，少了一副碗筷。你慢慢習慣新的生活。',
+    conditions: { flagsAll: ['separated'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '學著好好照顧自己',
+        result: '你開始煮給自己吃，也把想念寫進日記裡。',
+        effects: { health: 4, happy: 4, social: -1 }, money: 0, flagsAdd: ['single_happy'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '和對方好好談，當彼此的朋友',
+        result: '談話裡有眼淚。你們沒有再一起生活，但願意互相問候。',
+        effects: { social: 5, happy: 2, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '找諮商心理師聊聊',
+        result: '你花了幾個月，才把心裡的結慢慢鬆開。',
+        effects: { happy: 7, literacy: 1 }, money: -2, flagsAdd: ['asks_help'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_202', ageMin: 7, ageMax: 13,
+    title: '爸媽都還在路上',
+    text: '爸媽今天都加班，冰箱上貼著紙條和晚餐錢。',
+    conditions: { flagsAll: ['family_dual'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '寫完功課，把家裡整理好',
+        result: '爸媽回來時好驚喜。你犧牲了看卡通的時間，也覺得自己長大了。',
+        effects: { skill: 2, social: 3, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '打電話跟他們說想念',
+        result: '爸爸在捷運上接起來，說這週六一定陪你。你等到有點晚才睡。',
+        effects: { social: 4, happy: 2, health: -1 }, money: 0, flagsAdd: ['parents_close'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '享受自己的時間',
+        result: '你玩了一整晚，非常自由，只是屋子有點安靜。',
+        effects: { happy: 3, social: -1, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_203', ageMin: 7, ageMax: 14,
+    title: '三代的餐桌',
+    text: '奶奶說這樣做，媽媽說那樣做，兩個人都看著你。',
+    conditions: { flagsAll: ['family_three'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '說出自己的想法',
+        result: '大家愣了一下，笑了出來。你的臉紅了一整頓飯。',
+        effects: { social: 3, literacy: 1, happy: -1 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '幫忙緩和氣氛',
+        result: '你講了一個笑話，大家繼續吃飯。你心裡也有點累。',
+        effects: { social: 4, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '躲回房間畫畫',
+        result: '房間很安靜。你把一家人的表情全部畫了下來。',
+        effects: { happy: 3, skill: 1, social: -2 }, money: 0, flagsAdd: ['art_practice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_204', ageMin: 8, ageMax: 15,
+    title: '採收的季節',
+    text: '收成的日子到了，全家天還沒亮就出門。你也想睡覺。',
+    conditions: { flagsAll: ['family_farm'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '一起去田裡',
+        result: '你流了一身汗，學會看天氣和價格。上課時忍不住打瞌睡。',
+        effects: { health: 3, finance: 3, skill: -2 }, money: 0, flagsAdd: ['nature_love'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '在家幫忙記帳和出貨',
+        result: '你算錯了一次，重新來過。原來一把菜要經過這麼多人的手。',
+        effects: { finance: 4, literacy: 1, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先顧好明天的考試',
+        result: '你考得不錯，回家看見家人曬紅的脖子，幫他們倒了水。',
+        effects: { skill: 4, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_205', ageMin: 8, ageMax: 15,
+    title: '照規矩來',
+    text: '家人做事很有計畫，連週末都有時間表。你想臨時和朋友出去。',
+    conditions: { flagsAll: ['family_public'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '提早討論，換掉一個行程',
+        result: '家人答應了，你要自己把進度補回來。',
+        effects: { social: 2, finance: 2, health: -1, skill: 1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '照原本的計畫走',
+        result: '事情都完成了，生活很安穩，只是少了一點驚喜。',
+        effects: { skill: 3, finance: 2, happy: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '說明為什麼這次對你很重要',
+        result: '你們談了很久，家人看見了你的認真，你也做不完原本的功課。',
+        effects: { social: 3, happy: 3, skill: -2 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_206', ageMin: 8, ageMax: 15,
+    title: '兩個人的家',
+    text: '學校要辦親子活動，家人那天要工作，正在想辦法調班。',
+    conditions: { flagsAll: ['family_single'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '跟家人一起想辦法',
+        result: '最後他只來得及參加後半場，你們跑出了全班最好笑的兩人三腳。',
+        effects: { social: 5, happy: 2, skill: -1 }, money: 0, flagsAdd: ['parents_close'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '邀請疼你的親友一起去',
+        result: '舅舅穿著拖鞋跑步，全場大笑。家可以有很多種樣子。',
+        effects: { social: 4, happy: 3, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '跟老師說明，當天去當小幫手',
+        result: '你負責吹哨子，忙得沒空休息，也有自己的位置。',
+        effects: { skill: 2, social: 2, health: -1 }, money: 0, flagsAdd: ['brave_voice'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_207', ageMin: 8, ageMax: 15,
+    title: '兩種語言的晚餐',
+    text: '外婆用另一種語言打視訊來，你聽得懂一半。同學說想聽你講講看。',
+    conditions: { flagsAll: ['family_new'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '跟家人學更多，教同學幾句',
+        result: '你花了好多個晚上練習。整個班級都學會用新的語言說「你好」。',
+        effects: { literacy: 4, social: 3, health: -1 }, money: 0, flagsAdd: ['explorer'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請家人來學校分享家鄉菜',
+        result: '大家排隊搶著吃，家人忙了一整天，笑得好開心。',
+        effects: { social: 5, happy: 2, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先不說，覺得有點害羞',
+        result: '你需要一些時間。那天晚上，你偷偷多學了一句話。',
+        effects: { literacy: 2, happy: -1, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_208', ageMin: 13, ageMax: 22,
+    title: '讀到忘記時間',
+    text: '你最近把很多時間放在學習，老師推薦你參加一個專題研究。',
+    conditions: { flagsAll: ['focus_study'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '參加，挑戰更難的題目',
+        result: '你讀了好多資料，學會比較不同說法，週末幾乎沒有休息。',
+        effects: { skill: 4, literacy: 4, health: -3, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '把學到的教給同學',
+        result: '教別人時才發現自己哪裡不懂。你的進度慢了一些。',
+        effects: { social: 4, skill: 2, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '先停一下，睡飽再說',
+        result: '你沒有報名，但找回了學習的樂趣。',
+        effects: { health: 3, happy: 3, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_209', ageMin: 24, ageMax: 65,
+    title: '身體變輕了',
+    text: '因為常常活動，朋友邀你一起參加山區健行，要走兩天。',
+    conditions: { flagsAll: ['focus_health'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '背起背包出發',
+        result: '你喘得說不出話，山頂的星星多到像假的。工作只好先放著。',
+        effects: { health: 5, happy: 5, skill: -2 }, money: -0.5, flagsAdd: ['exercise_habit', 'nature_love'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '帶初學的家人走短路線',
+        result: '你沒走到最遠的地方，卻聽到最多笑聲。',
+        effects: { social: 5, health: 2, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '維持平常的運動就好',
+        result: '身體很穩定，看到大家的照片時有點羨慕。',
+        effects: { health: 4, happy: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_210', ageMin: 24, ageMax: 70,
+    title: '大家都來找你',
+    text: '你很重視身邊的人，這個週末有三個人想請你幫忙。',
+    conditions: { flagsAll: ['focus_people'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '三個都幫',
+        result: '大家都很感謝你，你也累到忘了自己的事。',
+        effects: { social: 6, health: -3, skill: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '選最急的一個，其他改時間',
+        result: '有人有點失望，但你有好好吃飯，也好好幫忙。',
+        effects: { social: 3, health: 1, happy: -1 }, money: 0, flagsAdd: ['boundaries'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '請大家互相幫忙',
+        result: '你當了介紹人，三個朋友變成彼此的朋友。你花了一整天打電話。',
+        effects: { social: 5, literacy: 1, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_211', ageMin: 16, ageMax: 60,
+    title: '作品被看見了',
+    text: '你花很多時間在興趣上，有人想邀你參加市集，擺一個小攤子。',
+    conditions: { flagsAll: ['focus_hobby'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '參加，親手布置攤位',
+        result: '你站了十個小時，賣得不多，有個孩子把你的作品抱在懷裡。',
+        effects: { happy: 6, social: 2, health: -3 }, money: 0.5, flagsAdd: ['side_hobby', 'art_show'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '把作品放在網路上分享',
+        result: '有人喜歡，也有人批評。你學會看哪些意見有幫助。',
+        effects: { literacy: 3, happy: 3, social: -1 }, money: 0, flagsAdd: ['side_hobby'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '當作自己的祕密基地',
+        result: '沒有客人，也沒有壓力，只有你和喜歡的事。',
+        effects: { happy: 4, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_212', ageMin: 24, ageMax: 64,
+    title: '數字變漂亮了',
+    text: '你把很多力氣放在賺錢和理財。同一天，有人約你談案子，家人約你吃飯。',
+    conditions: { flagsAll: ['focus_money'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '去談案子',
+        result: '案子談成了，家人留給你一碗已經冷掉的湯。',
+        effects: { finance: 3, social: -4, happy: -1 }, money: 7, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '去吃飯，案子改天談',
+        result: '對方找了別人。那天你笑得比簽約時還大聲。',
+        effects: { social: 4, happy: 4, finance: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '檢查自己的收支，訂一個「夠用」的數字',
+        result: '你發現有些目標其實已經達到了。整理資料花了一整個週末。',
+        effects: { finance: 4, literacy: 2, health: -1 }, money: 0, flagsAdd: ['simple_life'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_213', ageMin: 20, ageMax: 70,
+    title: '慢下來才看見',
+    text: '你把生活步調放慢。有人說你不夠積極，你想了想。',
+    conditions: { flagsAll: ['focus_rest'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '告訴對方：這是我現在的選擇',
+        result: '對方不太懂，你也不需要每個人都懂。',
+        effects: { happy: 4, health: 2, social: -1 }, money: 0, flagsAdd: ['boundaries'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '用空出的時間陪伴家人',
+        result: '你們一起把舊相簿看完，家事累積了一座小山。',
+        effects: { social: 5, happy: 3, skill: -1 }, money: 0, flagsAdd: ['parents_close'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '開始安排一點新的挑戰',
+        result: '你報名了課程，生活又變忙了，眼睛也亮了起來。',
+        effects: { skill: 4, literacy: 2, health: -2 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      }
+    ]
+  },
+  {
+    id: 'event_214', ageMin: 71, ageMax: 85,
+    title: '慢慢回味的午後',
+    text: '有人問你：「你現在每天最期待什麼？」',
+    conditions: { flagsAny: ['focus_people', 'focus_hobby', 'focus_study', 'focus_rest', 'focus_health'] },
+    weight: 10, once: true,
+    choices: [
+      {
+        text: '和老朋友說話的時間',
+        result: '你們說了一樣的故事，又笑了一樣久。茶喝太多，晚上睡不著。',
+        effects: { social: 5, happy: 3, health: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '學會一件新東西的瞬間',
+        result: '你學會查證一則新聞，還教了隔壁鄰居。眼睛很痠。',
+        effects: { literacy: 4, skill: 2, health: -1 }, money: 0, flagsAdd: ['late_learn'], flagsRemove: [],
+        probability: [],
+        delayedEffects: []
+      },
+      {
+        text: '安靜曬太陽',
+        result: '你什麼都沒做，覺得很滿足，只是少了個人說話。',
+        effects: { happy: 4, health: 2, social: -1 }, money: 0, flagsAdd: [], flagsRemove: [],
         probability: [],
         delayedEffects: []
       }

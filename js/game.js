@@ -9,14 +9,18 @@
 
   /* ============================== 第一部分：引擎 ============================== */
 
-  const GAME_VERSION = '1.0.0';
-  const SAVE_FORMAT = 1;
+  const GAME_VERSION = '2.0.0';
+  const SAVE_FORMAT = 2;
   const LAST_AGE = 85;
   const REPEAT_GAP = 8; // once:false 的事件至少隔幾年才會再出現
+  const RELIEF_MAX = 2; // 一生最多可以做幾次債務協商
+  const DEBT_LIMIT = 150; // 一般借款的上限（萬元），再多銀行也不會借
+  const SIMILAR = 0.31; // 兩個事件的相似度超過這個數字，就不會連續出現
 
   const STATS = [
     { key: 'health', name: '健康' },
     { key: 'skill', name: '學習與技能' },
+    { key: 'literacy', name: '識讀力' },
     { key: 'social', name: '人際關係' },
     { key: 'happy', name: '快樂' },
     { key: 'finance', name: '財務觀念' }
@@ -37,8 +41,8 @@
 
   // 每種長度在八個階段各有幾題
   const LENGTHS = {
-    quick: { name: '快速版', total: 30, time: '8～10 分鐘', per: [7, 4, 3, 2, 5, 4, 2, 3] },
-    standard: { name: '期末標準版', total: 55, time: '15～20 分鐘', per: [12, 7, 6, 4, 9, 8, 5, 4] },
+    quick: { name: '快速版', total: 30, time: '約 10～12 分鐘', per: [7, 4, 3, 2, 5, 4, 2, 3] },
+    standard: { name: '期末標準版', total: 55, time: '約 18～22 分鐘', per: [12, 7, 6, 4, 9, 8, 5, 4] },
     full: { name: '完整版', total: 80, time: '25～35 分鐘', per: [16, 10, 9, 6, 13, 12, 8, 6] }
   };
 
@@ -55,35 +59,73 @@
     { key: 'final', age: 85, order: 9 }
   ];
 
+  /* 生活重心：每個階段選一次，效果平均分散在這個階段的每一年。
+     total 是整個階段累積的變化；選了以後會得到 focus_xxx 標記，事件可以用它當條件。 */
+  const FOCUS = {
+    study: { stat: 'skill', total: { skill: 9, literacy: 7, happy: -4, health: -3 }, get: '學習、識讀力', cost: '休息和玩樂', done: '一頁一頁累積的知識，變成你看世界的方法' },
+    health: { stat: 'health', total: { health: 9, happy: 2, skill: -3, social: -2 }, get: '健康、體力', cost: '讀書和聚會的時間', done: '一次次流汗，讓你的身體更有本錢' },
+    people: { stat: 'social', total: { social: 9, happy: 4, skill: -4, finance: -1 }, get: '感情、陪伴', cost: '自己的時間', done: '你花在別人身上的時間，慢慢變成了信任' },
+    hobby: { stat: 'happy', total: { happy: 7, skill: 3, literacy: 1, social: -2, finance: -2 }, get: '快樂、專長', cost: '零用錢和相處的時間', done: '喜歡的事做久了，就變成你的一部分' },
+    rest: { stat: 'happy', total: { health: 5, happy: 6, skill: -4, social: -2 }, get: '體力、好心情', cost: '進步的速度', done: '你沒有跑得最快，但有好好呼吸' },
+    money: { stat: 'finance', total: { finance: 9, literacy: 1, health: -5, happy: -4, social: -3 }, income: 0.08, get: '收入、財務觀念', cost: '健康和相處的時間', done: '你更會賺錢和管錢了，也更常感到疲倦' }
+  };
+  const FOCUS_STAGE = [
+    { study: '聽故事與學新事', health: '戶外跑跑跳跳', people: '和家人玩伴在一起', hobby: '畫圖唱歌動手做', rest: '睡飽慢慢長大' },
+    { study: '讀書學習', health: '運動健康', people: '朋友與家人', hobby: '興趣專長', rest: '休息放鬆' },
+    { study: '讀書學習', health: '運動健康', people: '朋友與家人', hobby: '興趣專長', rest: '休息放鬆', money: '打工與理財' },
+    { study: '專業學習', health: '運動健康', people: '朋友與家人', hobby: '興趣專長', rest: '休息放鬆', money: '打工與理財' },
+    { money: '賺錢理財', study: '進修學習', health: '運動健康', people: '家人與朋友', hobby: '興趣專長', rest: '休息放鬆' },
+    { money: '衝刺收入', study: '進修學習', health: '運動健康', people: '家人與朋友', hobby: '興趣專長', rest: '放慢腳步' },
+    { money: '準備退休金', study: '學新東西', health: '養身運動', people: '家人與朋友', hobby: '找回興趣', rest: '放慢腳步' },
+    { health: '養身活動', people: '家人與老朋友', study: '學新東西', hobby: '享受興趣', rest: '悠閒過日子' }
+  ];
+
+  // 會跟著玩家好幾年的狀態。引擎負責開始與結束，事件也可以用 flagsAdd／flagsRemove 改變。
+  const STATES = {
+    addict_phone: { name: '手機成癮', effect: '每年健康、快樂和學習都會慢慢下降。', help: '減少螢幕時間，或找人一起改變。' },
+    burnout: { name: '過勞', effect: '身體強迫你休息，收入剩六成。', help: '健康和快樂都回到 36 以上就會恢復。' },
+    injury: { name: '舊傷', effect: '健康的上限降低了。', help: '復健可以慢慢補回一部分。' },
+    chronic: { name: '慢性病', effect: '健康下降得比較快，每年要多花醫療費。', help: '定期健檢可以減輕影響。' },
+    disabled: { name: '行動不便', effect: '健康上限降低，只能做半天的工作，每年需要照顧費用。', help: '復健和輔具能讓生活變好。' },
+    debt_spiral: { name: '債務螺旋', effect: '利息越滾越多，生活要省吃儉用，心情也受影響。', help: '把負債降到 10 萬元以下。' },
+    credit_bad: { name: '信用受損', effect: '借錢利率比較高，也不能辦房貸。', help: '準時還錢，還清後過幾年會恢復。' },
+    isolated: { name: '孤單太久', effect: '工作和家庭都受到影響。', help: '人際回到 38、快樂回到 34 以上就會好轉。' }
+  };
+
+
   const CARDS = {
     region: [
-      { id: 'region_north', name: '北部城市', pro: '圖書館、展覽和工作機會多', con: '步調快，房租也比較高', effects: { skill: 4, happy: -2 }, rent: 15 },
+      { id: 'region_north', name: '北部城市', pro: '圖書館、展覽和工作機會多', con: '步調快，房租也比較高', effects: { skill: 3, literacy: 2, happy: -2 }, rent: 15 },
       { id: 'region_central', name: '中部城鎮', pro: '生活步調剛剛好，天氣舒服', con: '有些特別的課程要跑比較遠', effects: { happy: 4, skill: -1 }, rent: 11 },
       { id: 'region_south', name: '南部鄉村', pro: '鄰居熱情，有事大家互相幫忙', con: '公車少，上學補習都花時間', effects: { social: 5, skill: -2 }, rent: 8 },
       { id: 'region_east', name: '東部或離島', pro: '有山有海，從小在戶外活動', con: '看醫生和升學常常要出遠門', effects: { health: 5, skill: -2 }, rent: 9 }
     ],
     family: [
-      { id: 'family_rich', name: '家庭資源較多', pro: '想學東西時，家裡比較付得起', con: '家人工作忙，相處時間少', effects: { skill: 4, social: -3, finance: -2 }, money: 2 },
-      { id: 'family_mid', name: '家庭資源普通', pro: '生活穩定，偶爾一起出去玩', con: '大筆的花費需要全家討論', effects: { happy: 2, finance: 1, skill: -1 }, money: 0.8 },
-      { id: 'family_low', name: '家庭資源較少', pro: '很早就懂得珍惜與規劃', con: '想學才藝或升學要多找資源', effects: { finance: 6, happy: -2, skill: -1 }, money: 0.2 },
-      { id: 'family_grand', name: '由祖父母照顧', pro: '有滿滿的陪伴和老故事', con: '功課和新科技常要自己摸索', effects: { social: 5, happy: 2, skill: -3 }, money: 0.4 },
-      { id: 'family_shop', name: '家裡開小店', pro: '從小看大人做生意、招呼客人', con: '假日常要幫忙，玩的時間少', effects: { finance: 4, social: 2, happy: -3 }, money: 0.6 }
+      { id: 'family_dual', name: '雙薪家庭', pro: '爸媽都在工作，會跟你分享職場的事', con: '平日相處時間短，常要自己安排', effects: { skill: 3, literacy: 2, social: -3 }, money: 1, tuition: -2 },
+      { id: 'family_shop', name: '家裡開小店', pro: '從小看大人做生意、招呼客人', con: '假日常要幫忙，玩的時間少', effects: { finance: 4, social: 2, happy: -3 }, money: 0.8, tuition: -2.5 },
+      { id: 'family_three', name: '三代同堂', pro: '家裡熱鬧，總有人陪你說話', con: '意見很多，不容易有自己的空間', effects: { social: 6, skill: -2, happy: -1 }, money: 0.8, tuition: -2.5 },
+      { id: 'family_farm', name: '務農家庭', pro: '親近土地，身體好，懂得看天氣', con: '收成要看天，農忙時全家都很累', effects: { health: 5, finance: 2, skill: -2, literacy: -1 }, money: 0.6, tuition: -2.5 },
+      { id: 'family_public', name: '公務員家庭', pro: '作息和收入穩定，做事有計畫', con: '規矩比較多，冒險的機會少', effects: { finance: 3, literacy: 2, happy: -2 }, money: 1, tuition: -2 },
+      { id: 'family_single', name: '單親家庭', pro: '你和家人很有默契，也很會照顧自己', con: '一個大人要忙很多事，時間要精打細算', effects: { finance: 3, social: 3, skill: 1, happy: -3 }, money: 0.6, tuition: -2.5 },
+      { id: 'family_new', name: '新住民家庭', pro: '聽得懂兩種語言，知道世界很大', con: '有時要幫忙翻譯，或向別人解釋自己的文化', effects: { literacy: 4, skill: 2, social: -2 }, money: 0.6, tuition: -2.5 },
+      { id: 'family_grand', name: '由祖父母照顧', pro: '有滿滿的陪伴和老故事', con: '功課和新科技常要自己摸索', effects: { social: 4, happy: 3, literacy: -3 }, money: 0.6, tuition: -2.5 }
     ],
     talent: [
       { id: 'talent_sport', name: '運動', pro: '體力好，學動作很快', con: '要你久坐讀書比較難熬', effects: { health: 6, skill: -2 } },
       { id: 'talent_art', name: '音樂藝術', pro: '對聲音和色彩很敏銳', con: '練習和材料要花時間和錢', effects: { happy: 5, finance: -2 } },
-      { id: 'talent_read', name: '閱讀寫作', pro: '理解力好，會用文字表達', con: '常常忘了起來動一動', effects: { skill: 6, health: -2 } },
+      { id: 'talent_read', name: '閱讀寫作', pro: '理解力好，會用文字表達', con: '常常忘了起來動一動', effects: { skill: 4, literacy: 5, health: -2 } },
       { id: 'talent_maker', name: '動手製作', pro: '拆東西、修東西都難不倒你', con: '一投入就忘記時間和朋友', effects: { skill: 5, social: -2 } },
-      { id: 'talent_tech', name: '電腦科技', pro: '學新工具特別快', con: '容易盯著螢幕太久', effects: { skill: 6, health: -3 } },
+      { id: 'talent_tech', name: '電腦科技', pro: '學新工具特別快', con: '容易盯著螢幕太久', effects: { skill: 5, literacy: 2, health: -3 } },
       { id: 'talent_care', name: '照顧他人', pro: '細心，朋友都願意找你', con: '常把別人的事放在自己前面', effects: { social: 7, happy: -2 } }
     ]
   };
 
   // 這些開頭的標記同時只會有一個，例如換工作時舊職業會自動移除
-  const EXCLUSIVE = ['job_', 'edu_', 'home_', 'track_', 'study_', 'major_'];
+  const EXCLUSIVE = ['focus_', 'job_', 'edu_', 'home_', 'track_', 'study_', 'major_'];
 
   // 引擎自己會給的標記（檢查工具用）
-  const ENGINE_FLAGS = ['edu_university', 'edu_tech', 'edu_training', 'edu_highschool', 'edu_vocational', 'job_retired', 'home_parents']
+  const ENGINE_FLAGS = ['edu_university', 'edu_tech', 'edu_training', 'edu_highschool', 'edu_vocational', 'job_retired', 'home_parents', 'hospitalized', 'separated']
+    .concat(Object.keys(STATES), Object.keys(FOCUS).map(k => 'focus_' + k))
     .concat(...Object.values(CARDS).map(list => list.map(c => c.id)));
 
   /* ---------- 小工具 ---------- */
@@ -91,6 +133,9 @@
   const round1 = n => Math.round(n * 10) / 10;
   const has = (S, f) => Object.prototype.hasOwnProperty.call(S.flags, f);
   const stageOf = age => STAGES.findIndex(s => age <= s.to);
+  const assets = S => S.acc.cash + S.acc.save + S.acc.invest - S.acc.debt; // 可以動用的錢
+  const loanLeft = S => S.loans.reduce((a, l) => a + l.left, 0);
+  const netWorth = S => assets(S) + (S.house || 0) - loanLeft(S); // 淨資產：擁有的減掉欠的
   const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
 
   // 由文字算出 0～1 的數字：同樣的文字永遠得到同樣的結果
@@ -120,13 +165,15 @@
         if (r.max != null && v > r.max) return false;
       }
     }
-    if (c.money) {
-      if (c.money.min != null && S.money < c.money.min) return false;
-      if (c.money.max != null && S.money > c.money.max) return false;
-    }
+    const within = (v, r) => !r || ((r.min == null || v >= r.min) && (r.max == null || v <= r.max));
+    if (!within(S.acc.cash + S.acc.save - S.acc.debt, c.money)) return false; // 現金＋存款－負債
+    if (!within(assets(S), c.assets)) return false;
+    for (const k in c.accounts || {}) if (!within(S.acc[k], c.accounts[k])) return false;
     return true;
   }
   const hasConditions = ev => isObj(ev.conditions) && Object.keys(ev.conditions).length > 0;
+
+  const ACCOUNTS = ['cash', 'save', 'invest', 'debt'];
 
   /* ---------- 檢查事件格式 ---------- */
   function checkCondition(c, where, out) {
@@ -141,8 +188,10 @@
           if (!STAT_KEYS.includes(s)) out.push(`${where}.stats 有不認識的狀態「${s}」`);
           else if (!isObj(c.stats[s])) out.push(`${where}.stats.${s} 要寫成 { min: 數字 } 或 { max: 數字 }`);
         }
-      } else if (k === 'money') {
-        if (!isObj(c.money)) out.push(where + '.money 要寫成 { min: 數字 } 或 { max: 數字 }');
+      } else if (k === 'money' || k === 'assets') {
+        if (!isObj(c[k])) out.push(`${where}.${k} 要寫成 { min: 數字 } 或 { max: 數字 }`);
+      } else if (k === 'accounts') {
+        for (const a of Object.keys(c.accounts || {})) if (!ACCOUNTS.includes(a)) out.push(`${where}.accounts 有不認識的帳戶「${a}」`);
       } else out.push(`${where} 有不認識的條件「${k}」`);
     }
   }
@@ -157,6 +206,14 @@
     }
     if (o.money != null && !Number.isFinite(o.money)) out.push(where + '.money 必須是數字');
     else if (Math.abs(o.money || 0) > 500) out.push(`${where}.money = ${o.money}，超出 -500～500 萬元`);
+    if (o.accounts != null) {
+      if (!isObj(o.accounts)) out.push(where + '.accounts 必須是物件');
+      else for (const k of Object.keys(o.accounts)) if (!ACCOUNTS.includes(k) || !Number.isFinite(o.accounts[k]) || Math.abs(o.accounts[k]) > 500) out.push(`${where}.accounts.${k} 不正確（只能用 cash、save、invest、debt，數字在 -500～500）`);
+    }
+    if (o.transfer != null && !(isObj(o.transfer) && ['cash', 'save', 'invest'].includes(o.transfer.from) && ['cash', 'save', 'invest'].includes(o.transfer.to) && o.transfer.percent > 0 && o.transfer.percent <= 100)) out.push(where + '.transfer 需要 from、to（cash／save／invest）和 percent（1～100）');
+    if (o.relief != null && !(o.relief > 0 && o.relief <= 100)) out.push(where + '.relief 必須是 1～100（減少負債的百分比）');
+    if (o.house != null && !(o.house > 0)) out.push(where + '.house 必須是房價（萬元）');
+    if (o.healthCap != null && !(Math.abs(o.healthCap) <= 30)) out.push(where + '.healthCap 必須在 -30～30');
     for (const k of ['flagsAdd', 'flagsRemove']) {
       if (o[k] != null && (!Array.isArray(o[k]) || o[k].some(f => typeof f !== 'string'))) out.push(`${where}.${k} 必須是文字陣列`);
     }
@@ -238,6 +295,67 @@
     return { good, errors };
   }
 
+  /* ---------- 事件相似度：比較用字和標記，不需要替事件分類 ---------- */
+  const simCache = new Map(), partsCache = new WeakMap();
+  function eventParts(e) {
+    if (partsCache.has(e)) return partsCache.get(e);
+    const t = (e.title + e.title + e.text + e.choices.map(c => c.text).join('')).replace(/[，。、！？「」：；…～（）\s]/g, ''), grams = new Set();
+    for (let i = 0; i < t.length - 1; i++) grams.add(t.slice(i, i + 2));
+    const flags = new Set([].concat(...e.choices.map(c => (c.flagsAdd || []).concat(c.flagsRemove || [], ...(c.probability || []).map(p => p.flagsAdd || [])))));
+    const v = { grams, flags }; partsCache.set(e, v); return v;
+  }
+  function similarity(a, b) {
+    if (a.id === b.id) return 1;
+    const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
+    if (simCache.has(key)) return simCache.get(key);
+    const A = eventParts(a), B = eventParts(b), share = (x, y) => { let n = 0; for (const g of x) if (y.has(g)) n++; return n / Math.max(1, Math.min(x.size, y.size)); };
+    const v = share(A.grams, B.grams) + (A.flags.size && B.flags.size ? share(A.flags, B.flags) * 0.25 : 0);
+    simCache.set(key, v); return v;
+  }
+
+  /* ---------- 短代碼：把幾個小數字包成英文與數字，最後兩碼用來檢查有沒有打錯 ---------- */
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 沒有容易看錯的 I、O、0、1
+  const checkBits = (bits, kind) => Math.floor(roll(kind + bits) * 1024).toString(2).padStart(10, '0');
+  function packCode(fields, kind) { // fields: [[數值, 位元數], ...]，總和要是 5 的倍數
+    const bits = fields.map(([v, n]) => v.toString(2).padStart(n, '0')).join('');
+    const all = bits + checkBits(bits, kind);
+    let out = ''; for (let i = 0; i < all.length; i += 5) out += ABC[parseInt(all.slice(i, i + 5), 2)];
+    return out.slice(0, out.length / 2) + '-' + out.slice(out.length / 2);
+  }
+  function unpackCode(text, sizes, kind) {
+    const t = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), total = sizes.reduce((a, b) => a + b, 0);
+    if (t.length !== total / 5 + 2 || [...t].some(c => !ABC.includes(c))) return null;
+    const all = [...t].map(c => ABC.indexOf(c).toString(2).padStart(5, '0')).join(''), bits = all.slice(0, total);
+    if (all.slice(total) !== checkBits(bits, kind)) return null;
+    let at = 0; return sizes.map(n => parseInt(bits.slice(at, at += n), 2));
+  }
+  // 班級代碼：長度、三張起始卡（0＝由代碼決定）、亂數種子。卡片清單只能往後加，舊代碼才不會改變意思。
+  const CLASS_BITS = [2, 3, 4, 4, 17], KINDS = ['region', 'family', 'talent'];
+  function makeClassCode(length, cards, seed) {
+    return packCode([[Object.keys(LENGTHS).indexOf(length), 2]].concat(KINDS.map((k, i) => [CARDS[k].findIndex(c => c.id === cards[k]) + 1, CLASS_BITS[i + 1]]), [[seed % 131072, 17]]), 'class');
+  }
+  function readClassCode(text) {
+    const v = unpackCode(text, CLASS_BITS, 'class');
+    if (!v || !Object.keys(LENGTHS)[v[0]] || KINDS.some((k, i) => v[i + 1] > CARDS[k].length)) return null;
+    const seed = 'class-' + v[4], cards = {}, fixed = {};
+    KINDS.forEach((k, i) => { fixed[k] = v[i + 1] > 0; cards[k] = (v[i + 1] ? CARDS[k][v[i + 1] - 1] : CARDS[k][Math.floor(roll(seed + k) * CARDS[k].length)]).id; });
+    const t = String(text).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return { code: t.slice(0, 4) + '-' + t.slice(4), length: Object.keys(LENGTHS)[v[0]], cards, fixed, seed };
+  }
+  // 結局代碼：結局、長度、六項狀態（每 10 分一級）、淨資產區間。不含姓名。
+  const ASSET_BANDS = [[-50, '負債超過 50 萬'], [0, '負債 50 萬以內'], [100, '0～100 萬'], [300, '100～300 萬'], [600, '300～600 萬'], [1000, '600～1,000 萬'], [2000, '1,000～2,000 萬'], [Infinity, '超過 2,000 萬']];
+  const RESULT_BITS = [6, 2, 4, 4, 4, 4, 4, 4, 3, 5];
+  function makeResultCode(endingIndex, length, stats, worth, salt) {
+    const values = [endingIndex, Object.keys(LENGTHS).indexOf(length)].concat(STAT_KEYS.map(k => clamp(Math.floor(Math.round(stats[k]) / 10), 0, 9)), [ASSET_BANDS.findIndex(b => worth < b[0])], [Math.floor(roll(salt) * 32)]);
+    return packCode(values.map((v, i) => [v, RESULT_BITS[i]]), 'result');
+  }
+  function readResultCode(text) {
+    const v = unpackCode(text, RESULT_BITS, 'result');
+    if (!v || v.slice(2, 8).some(x => x > 9) || !Object.keys(LENGTHS)[v[1]]) return null;
+    const stats = {}; STAT_KEYS.forEach((k, i) => { stats[k] = v[i + 2] * 10 + 5; });
+    return { ending: v[0], length: Object.keys(LENGTHS)[v[1]], stats, band: v[8] };
+  }
+
   /* ---------- 引擎本體 ---------- */
   function createEngine(data) {
     const { good: events, errors } = checkEvents(data.events);
@@ -269,68 +387,94 @@
       slots.forEach((s, i) => {
         delete s.order;
         if (s.kind !== 'shared') return;
-        const ev = best(events.filter(e => !e.milestone && !hasConditions(e) && fits(e, s.age) && !(e.id in used && (e.once || s.age - used[e.id] < REPEAT_GAP))), seed, 'shared');
+        const list = events.filter(e => !e.milestone && !hasConditions(e) && fits(e, s.age) && !(e.id in used && (e.once || s.age - used[e.id] < REPEAT_GAP)));
+        const fresh = list.filter(e => !Object.keys(used).some(id => s.age - used[id] <= 5 && similarity(e, byId.get(id)) > SIMILAR));
+        const ev = best(fresh.length ? fresh : list, seed, 'shared');
         if (ev) { s.id = ev.id; used[ev.id] = s.age; }
       });
       return slots;
     }
     const fits = (e, age) => age >= e.ageMin && age <= e.ageMax;
-    function best(list, seed, salt) {
+    // focus：生活重心會讓相關的事件更容易出現（只影響回響題，不影響全班共同題）
+    function best(list, seed, salt, focus) {
       let top = null, score = -1;
-      for (const e of list) { const p = priority(seed, e, salt); if (p > score) { score = p; top = e; } }
+      for (const e of list) {
+        const related = focus && e.choices.some(c => Math.abs((c.effects || {})[focus]) >= 4);
+        const p = Math.pow(priority(seed, e, salt), related ? 1 / 3 : 1); if (p > score) { score = p; top = e; }
+      }
       return top;
     }
 
     function newGame(opt) {
       const S = {
         format: SAVE_FORMAT, gameVersion: GAME_VERSION, eventsVersion: version, eventsCount: events.length,
-        seed: String(opt.seed), mode: opt.mode || 'random', length: LENGTHS[opt.length] ? opt.length : 'standard',
+        seed: String(opt.seed), mode: opt.mode || 'random', classCode: opt.classCode || null, length: LENGTHS[opt.length] ? opt.length : 'standard',
         nick: opt.nick || '小旅人', look: opt.look || {}, cards: opt.cards,
-        stats: { health: 62, skill: 36, social: 50, happy: 62, finance: 24 }, money: 0,
+        stats: { health: 62, skill: 36, literacy: 28, social: 50, happy: 62, finance: 24 }, healthCap: 100,
+        acc: { cash: 0, save: 0, invest: 0, debt: 0 }, house: 0, reliefUsed: 0, hospital: 0, lifeEnd: LAST_AGE, track: {}, focus: null, focusLog: [],
         age: 0, flags: {}, sources: {}, seen: {}, history: [], delayed: [], loans: [],
-        work: { years: 0, jobYears: 0, earned: 0 }, ledger: emptyLedger(), ledgers: [], i: 0, phase: 'choice', cur: null
+        work: { years: 0, jobYears: 0, earned: 0 }, ledger: emptyLedger(0), ledgers: [], i: 0, phase: 'focus', cur: null
       };
       for (const kind of ['region', 'family', 'talent']) {
         const card = CARDS[kind].find(c => c.id === opt.cards[kind]);
         for (const k in card.effects) S.stats[k] += card.effects[k];
-        S.money += card.money || 0;
+        S.acc.cash += card.money || 0;
         S.flags[card.id] = 0;
       }
+      S.ledger.start = assets(S);
       S.slots = plan(S.seed, S.length);
       prepare(S);
       return S;
     }
 
     /* ---------- 時間前進：每年結算一次 ---------- */
-    function emptyLedger() { return { income: 0, living: 0, home: 0, family: 0, cover: 0, medical: 0, loan: 0, interest: 0, invest: 0, study: 0 }; }
+    const FLOWS = ['income', 'living', 'home', 'family', 'cover', 'medical', 'loan', 'interest', 'invest', 'study', 'aid', 'event'];
+    function emptyLedger(start) { const L = { start }; for (const k of FLOWS) L[k] = 0; return L; }
+
+    // 花錢：先用現金，不夠用存款補，再不夠才變成負債；欠到上限就由社會救助幫忙
+    function spend(S, amount, why) {
+      let left = amount; const a = S.acc;
+      const cash = Math.min(left, Math.max(0, a.cash)); a.cash -= cash; left -= cash;
+      const save = Math.min(left, Math.max(0, a.save)); a.save -= save; left -= save;
+      const debt = Math.min(left, Math.max(0, DEBT_LIMIT - a.debt)); a.debt += debt; left -= debt;
+      if (left > 1e-9) S.ledger.aid += left;
+      if (why) { why.fromSave += save; why.toDebt += debt; why.aid += Math.max(0, left); }
+    }
+    const addMoney = (S, v, why) => { if (v >= 0) S.acc.cash += v; else spend(S, -v, why); };
 
     function salaryOf(S, job) {
       const exp = clamp((S.work.jobYears * 0.7 + S.work.years * 0.3) / 18, 0, 1);
       let pay = job.start + (job.top - job.start) * exp;
       pay *= 0.86 + 0.28 * S.stats.skill / 100;
       if (S.stats.health < 30) pay *= 0.85; // 身體不好，請假變多
+      if (has(S, 'burnout')) pay *= 0.6;
+      if (has(S, 'isolated')) pay *= 0.9;
+      if (S.focus && FOCUS[S.focus.key].income) pay *= 1 + FOCUS[S.focus.key].income;
       return pay;
     }
-    function market(S, year) { // 這一年的投資漲跌，同種子的人相同
+    // 這一年的投資漲跌，同種子的人相同。平均約 5%，但每年差很多，也會連續下跌
+    function market(S, year) {
       const n = roll(`${S.seed}|market|${year}|a`) + roll(`${S.seed}|market|${year}|b`) + roll(`${S.seed}|market|${year}|c`) - 1.5;
-      return clamp(0.04 + n * 0.27, -0.28, 0.3);
+      return clamp(0.05 + n * 0.26, -0.32, 0.32);
     }
 
-    function moneyYear(S, y) {
-      const L = S.ledger, before = S.money;
-      const pay = (k, v) => { L[k] += v; S.money += v; };
+    function moneyYear(S, y, notes) {
+      const L = S.ledger, a = S.acc;
+      const flow = (k, v) => { L[k] += v; addMoney(S, v); };
       const region = CARDS.region.find(c => has(S, c.id)) || CARDS.region[1];
+      const family = CARDS.family.find(c => has(S, c.id)) || CARDS.family[0];
       if (y <= 18) {
-        if (y >= 7) pay('income', (has(S, 'family_rich') ? 0.4 : has(S, 'family_low') ? 0.1 : 0.2) * (has(S, 'saving_habit') ? 2 : 1));
-        return S.money - before;
+        if (y >= 7) flow('income', has(S, 'saving_habit') ? 0.4 : 0.2);
+        if (has(S, 'saving_habit') && a.cash > 0.5) { a.save += a.cash - 0.5; a.cash = 0.5; }
+        return;
       }
       const job = jobOf(S);
       if ((has(S, 'study_uni') || has(S, 'study_tech')) && y <= 22) {
-        pay('study', has(S, 'family_rich') ? 0.5 : has(S, 'family_mid') || has(S, 'family_shop') ? -2 : -4);
-        if (has(S, 'parttime_exp')) pay('income', 3);
-        return S.money - before;
+        if (has(S, 'parttime_exp') || (S.focus && S.focus.key === 'money')) flow('income', 3);
+        flow('study', family.tuition);
+        return;
       }
-      const debt = S.money < 0;
+      const debt = a.debt > 5;
       let income = 0;
       if (job && job.id === 'job_retired') {
         // 退休金：做得越久、平均薪水越高，領得越多；沒工作過也有基本保障
@@ -340,58 +484,131 @@
         income = salaryOf(S, job);
         S.work.years++; S.work.jobYears++; S.work.earned += income;
       }
-      let living = (y > 65 ? 23 : 26);
+      let living = (y > 65 ? 21 : 22);
       if (!job && y <= 22) income = 30; // 職業訓練與學徒期間的津貼和收入
-      if (has(S, 'partner')) { income += y <= 64 ? 45 : 17; living += 19; }
+      if (has(S, 'partner')) { income += y <= 64 ? 45 : 17; living += 20; }
       if (debt) living *= 0.78; // 有負債時省吃儉用，也能申請補助
-      living += income * 0.2 + Math.max(0, income - 90) * 0.12; // 稅、勞健保與日常開銷，收入高稅也高
-      if (y > 65 && S.money > 200) living += (S.money - 200) * 0.03; // 退休後會用以前的存款過生活
-      pay('income', income);
-      let home = has(S, 'home_own') ? 3 : has(S, 'home_rent') ? region.rent * (has(S, 'partner') ? 1.35 : 1) * (debt ? 0.6 : 1) : 4;
-      let family = 0;
+      living += income * 0.18 + Math.max(0, income - 90) * 0.12; // 稅、勞健保與日常開銷，收入高稅也高
+      if (y > 65 && assets(S) > 200) living += (assets(S) - 200) * 0.03; // 退休後會用以前的存款過生活
+      flow('income', income);
+      const home = has(S, 'home_own') ? 3 : has(S, 'home_rent') ? region.rent * (has(S, 'partner') ? 1.35 : 1) * (debt ? 0.6 : 1) : 4;
+      let kin = 0;
       const years = f => has(S, f) ? y - S.flags[f] : 99;
-      if (years('child') < 21) family += 14;
-      if (years('child2') < 21) family += 10;
-      if (years('care_parents') < 12) family += 7;
+      if (years('child') < 21) kin += 14;
+      if (years('child2') < 21) kin += 10;
+      if (years('care_parents') < 12) kin += 7;
       const cover = has(S, 'insurance') ? 2.4 : 0;
-      const medical = 0.6 + Math.max(0, 55 - S.stats.health) * 0.09 + (has(S, 'chronic') ? 0.8 : 0);
+      const medical = 0.6 + Math.max(0, 55 - S.stats.health) * 0.09 + (has(S, 'chronic') ? 0.8 : 0) + (has(S, 'disabled') ? 6 : 0);
       let loan = 0;
       for (const l of S.loans) { loan += l.payment; l.left = Math.max(0, l.left * (1 + l.rate / 100) - l.payment); l.years--; }
       S.loans = S.loans.filter(l => l.years > 0);
       // 有剩錢時多少會花掉一些；有儲蓄習慣的人花得比較少
-      const spare = income - living - home - family - cover - medical - loan;
+      const spare = income - living - home - kin - cover - medical - loan;
       if (spare > 0) living += spare * (debt ? 0.08 : has(S, 'saving_habit') ? 0.42 : 0.66);
-      pay('living', -living); pay('home', -home); pay('family', -family); pay('cover', -cover); pay('medical', -medical); pay('loan', -loan);
-      if (has(S, 'credit_debt')) pay('interest', -1.5);
-      if (S.money < 0) pay('interest', S.money * (S.money < -60 ? 0.015 : 0.045)); // 欠很多時會協商，利息降低
-      else if (has(S, 'invest_index') && S.money > 10) {
-        const part = Math.min(S.money * 0.5, 500);
-        pay('invest', part * market(S, y));
-        pay('interest', S.money * 0.004);
-      } else pay('interest', S.money * 0.008);
-      return S.money - before;
+      flow('living', -living); flow('home', -home); flow('family', -kin); flow('cover', -cover); flow('medical', -medical); flow('loan', -loan);
+      if (a.debt > 0) flow('interest', -a.debt * ((has(S, 'credit_debt') ? 0.14 : 0.055) + (has(S, 'credit_bad') ? 0.03 : 0)));
+      if (a.save > 0) flow('interest', a.save * 0.01);
+      if (a.invest > 0) { const v = a.invest * market(S, y); a.invest += v; L.invest += v; }
+
+      // 年底整理：先還負債，再把多的現金存起來，最後才投資
+      if (a.debt > 0 && !has(S, 'credit_debt')) {
+        for (const from of ['cash', 'save', 'invest']) { const v = Math.min(a.debt, Math.max(0, a[from] - (from === 'cash' ? 3 : 0))); a[from] -= v; a.debt -= v; if (from === 'invest' && v > 0.5) notes.push({ type: 'note', text: `存款不夠還錢，你賣掉 ${round1(v)} 萬元的投資來還負債。` }); }
+      }
+      const extra = a.cash - (has(S, 'saving_habit') ? 8 : 20);
+      if (extra > 0) {
+        a.cash -= extra;
+        const v = has(S, 'invest_index') && y <= 64 && a.save > 20 ? Math.min(extra * 0.4, 15) : 0;
+        a.invest += v; a.save += extra - v;
+      }
+      // 不把雞蛋放在同一個籃子：投資太多時，把一部分換回存款；年紀大了比例更低
+      const most = (a.save + a.invest) * (y > 60 ? 0.4 : 0.6);
+      if (a.invest > most && a.invest > 20) { a.save += a.invest - most; a.invest = most; }
     }
+
+    // 直接改變狀態，受健康上限影響
+    const topOf = (S, k) => k === 'health' ? Math.min(98, S.healthCap) : 98;
+    const shift = (S, k, v) => { S.stats[k] = clamp(S.stats[k] + v, 0, topOf(S, k)); };
+    const gain = (now, v) => v > 0 && now > 55 ? v * clamp((100 - now) / 45, 0.08, 1) : v < 0 && now < 20 ? v * clamp(now / 20, 0.4, 1) : v; // 越高越難再進步，很低時跌得慢一點
 
     function bodyYear(S, y) {
       const st = S.stats, job = jobOf(S) || {};
       const pull = (k, to, speed) => { st[k] += (to - st[k]) * speed; };
       // 年輕時身體會慢慢恢復；年紀越大恢復得越慢，也會自然退化
-      let h = y < 20 ? (64 - st.health) * 0.04 : y < 36 ? (62 - st.health) * 0.03 : y < 56 ? (60 - st.health) * 0.03 - 0.2 : y < 71 ? (57 - st.health) * 0.03 - 0.3 : (52 - st.health) * 0.03 - 0.4;
+      let h = y < 20 ? (64 - st.health) * 0.04 : y < 36 ? (62 - st.health) * 0.03 : y < 56 ? (60 - st.health) * 0.022 - 0.13 : y < 71 ? (57 - st.health) * 0.022 - 0.22 : (52 - st.health) * 0.02 - 0.3;
       if (has(S, 'exercise_habit')) h += 0.28;
       if (has(S, 'late_sleep')) h -= 0.2;
-      if (has(S, 'chronic')) h -= has(S, 'regular_check') ? 0.05 : 0.2;
+      if (has(S, 'chronic')) h -= has(S, 'regular_check') ? 0.05 : 0.25;
+      if (has(S, 'burnout')) h += 2; // 被迫休息，身體慢慢回來
       h += job.health || 0;
-      st.health += st.health < 25 && h < 0 ? h * 0.3 : h;
       let joy = 54 + (job.joy || 0);
       if (has(S, 'partner') || has(S, 'good_friend')) joy += 4;
       if (has(S, 'side_hobby')) joy += 4;
-      if (S.money < 0 && y > 22) joy -= 12;
+      if (S.acc.debt > 5) joy -= 12;
+      if (has(S, 'debt_spiral')) joy -= 6;
       if (st.health < 35) joy -= 8;
-      pull('happy', joy, 0.04);
-      let bond = 48 + (has(S, 'partner') ? 5 : 0) + (has(S, 'good_friend') ? 5 : 0) + (has(S, 'volunteer') ? 6 : 0);
-      pull('social', bond, 0.03);
-      if (y >= 7 && y <= 22) st.skill += 0.55; else if (y > 60) st.skill -= has(S, 'late_learn') ? 0.05 : 0.3;
-      for (const k of STAT_KEYS) st[k] = clamp(st[k], 5, 98);
+      if (st.social < 25) joy -= 8;
+      if (has(S, 'isolated')) joy -= 4;
+      pull('happy', joy, 0.035);
+      if (has(S, 'burnout')) st.happy += 1.5;
+      const bond = 45 + (has(S, 'partner') ? 5 : 0) + (has(S, 'good_friend') ? 5 : 0) + (has(S, 'volunteer') ? 6 : 0);
+      pull('social', bond, 0.025);
+      if (y >= 7 && y <= 22) { st.skill += 0.55; st.literacy += 0.75; } else if (y > 60) { st.skill -= has(S, 'late_learn') ? 0.05 : 0.3; st.literacy -= has(S, 'late_learn') ? 0 : 0.2; }
+      if (has(S, 'addict_phone')) { h -= 0.35; st.happy -= 0.3; st.skill -= 0.25; st.social -= 0.2; }
+      st.health += h;
+      if (S.focus) {
+        const f = FOCUS[S.focus.key], len = STAGES[S.focus.stage].to - Math.max(1, STAGES[S.focus.stage].from) + 1;
+        for (const k in f.total) { const v = gain(st[k], f.total[k] / len); shift(S, k, v); S.focus.sum[k] = (S.focus.sum[k] || 0) + v; }
+      }
+      for (const k of STAT_KEYS) st[k] = clamp(st[k], 0, topOf(S, k));
+    }
+
+    /* ---------- 會持續好幾年的狀態 ---------- */
+    function statesYear(S, y, notes) {
+      const t = S.track, st = S.stats, job = jobOf(S);
+      const count = (k, on) => { t[k] = on ? (t[k] || 0) + 1 : Math.max(0, (t[k] || 0) - 1); return t[k]; };
+      const begin = (f, text) => { addFlag(S, f, null); notes.push({ type: 'state', on: true, title: STATES[f] ? '新的狀態：' + STATES[f].name : f, text }); };
+      const end = (f, text) => { delete S.flags[f]; delete S.sources[f]; notes.push({ type: 'state', on: false, title: '好轉了：' + STATES[f].name, text }); };
+
+      const screen = count('screen', has(S, 'screen_heavy'));
+      if (y >= 9 && screen >= 3 && !has(S, 'addict_phone')) begin('addict_phone', '長時間看螢幕好幾年，現在手機不在身邊就會心慌。');
+      else if (has(S, 'addict_phone') && screen === 0 && y - S.flags.addict_phone >= 3) end('addict_phone', '你慢慢找回自己的時間，不再一直想著手機。');
+
+      const working = job && job.start != null;
+      if (y >= 19 && working && !has(S, 'burnout') && (st.health < 28 || st.happy < 26)) begin('burnout', '身體和心情都撐到極限了，你被迫請假休息，這段時間收入變少。');
+      else if (has(S, 'burnout') && (!working || (st.health >= Math.min(36, S.healthCap - 4) && st.happy >= 36))) end('burnout', '休息之後，你的力氣慢慢回來了。');
+
+      const low = count('lonely', st.social < 33 || st.happy < 28);
+      if (y >= 13 && low >= 3 && !has(S, 'isolated')) begin('isolated', '你很久沒有好好和人說話了，工作時也常常提不起勁。');
+      else if (has(S, 'isolated') && st.social >= 38 && st.happy >= 34) end('isolated', '有人陪你說話，日子又有了溫度。');
+      if (has(S, 'isolated') && low >= 5 && has(S, 'partner')) {
+        for (const f of ['partner', 'married']) { delete S.flags[f]; delete S.sources[f]; }
+        addFlag(S, 'separated', null);
+        notes.push({ type: 'state', on: true, title: '分開生活', text: '你們太久沒有好好說話，決定分開生活。這不是誰的錯，關係也需要時間照顧。' });
+      }
+
+      if (y >= 19) {
+        const deep = count('debt', S.acc.debt > 25);
+        if (deep >= 2 && !has(S, 'debt_spiral')) { begin('debt_spiral', '欠的錢每年都長出利息，你要先付利息，才能慢慢還本金。'); if (!has(S, 'credit_bad')) begin('credit_bad', '因為欠款太多，銀行覺得借錢給你風險比較高。'); }
+        else if (has(S, 'debt_spiral') && S.acc.debt < 10) end('debt_spiral', '你一步一步把欠款還到剩下一點點了。');
+        if (has(S, 'credit_debt') && S.acc.debt < 0.05) delete S.flags.credit_debt;
+        if (has(S, 'credit_bad') && S.acc.debt < 1 && y - S.flags.credit_bad >= 7) end('credit_bad', '你準時還錢好幾年，信用紀錄恢復了。');
+      }
+
+      // 健康太低：住院；一再住院會留下長期的影響
+      if (y >= 13 && st.health <= 15 && y - (t.hospitalAt || -9) >= 3) {
+        t.hospitalAt = y; S.hospital++;
+        const cost = y < 19 ? 0 : has(S, 'insurance') ? 3 : 9;
+        if (cost) { S.ledger.medical -= cost; spend(S, cost); }
+        st.health += 12; addFlag(S, 'hospitalized', null);
+        notes.push({ type: 'state', on: true, title: '住院了', text: `健康太低，身體撐不住了。你住院治療，${cost ? `花了 ${cost} 萬元${cost === 3 ? '（保險分擔了一部分）' : ''}` : '醫療費由家人負擔'}，也把很多事停了下來。` });
+        if (S.hospital >= 2 && y >= 30 && !has(S, 'disabled')) {
+          S.healthCap = Math.max(40, S.healthCap - 15);
+          begin('disabled', '一再住院之後，有些事身體做不到了。' + (working && job.id !== 'job_parttime' ? '你只能改做半天的工作。' : ''));
+          if (working) addFlag(S, 'job_parttime', null);
+        }
+      }
+      if (has(S, 'disabled') && working && job.id !== 'job_parttime') addFlag(S, 'job_parttime', null);
+      if (S.healthCap >= 98 && has(S, 'injury')) end('injury', '持續復健之後，舊傷不再影響你了。');
     }
 
     function graduate(S, notes) {
@@ -403,19 +620,18 @@
 
     // 從現在的年齡走到 target 歲，回傳這段時間發生的事
     function advance(S, target) {
-      const notes = [], m0 = S.money, before = Object.assign({}, S.stats), startAge = S.age;
-      let income = 0, spend = 0;
-      const total = L => ({ i: L.income + Math.max(0, L.invest) + Math.max(0, L.interest) + Math.max(0, L.study), o: L.living + L.home + L.family + L.cover + L.medical + L.loan + Math.min(0, L.invest) + Math.min(0, L.interest) + Math.min(0, L.study) });
+      const notes = [], m0 = assets(S), before = Object.assign({}, S.stats), startAge = S.age;
+      let income = 0, out = 0;
       for (let y = S.age + 1; y <= target; y++) {
-        if (stageOf(y) !== stageOf(y - 1)) closeLedger(S);
+        if (stageOf(y) !== stageOf(y - 1)) { closeLedger(S); closeFocus(S); }
         S.age = y;
         if (y === 23) graduate(S, notes);
         if (y === 23 && !Object.keys(S.flags).some(f => f.startsWith('home_'))) addFlag(S, 'home_parents', null);
-        const a = total(S.ledger);
-        moneyYear(S, y);
-        const b = total(S.ledger);
-        income += b.i - a.i; spend += b.o - a.o;
+        const a = Object.assign({}, S.ledger);
+        moneyYear(S, y, notes);
+        for (const k of FLOWS) { const v = S.ledger[k] - a[k]; if (v > 0) income += v; else out -= v; }
         bodyYear(S, y);
+        statesYear(S, y, notes);
         if (y === 72 && jobOf(S) && jobOf(S).id !== 'job_retired') {
           notes.push({ type: 'note', text: '工作了大半輩子，你把手上的事情交給年輕人，正式退休了。' });
           addFlag(S, 'job_retired', null);
@@ -432,19 +648,49 @@
       if (target > startAge) {
         const delta = {};
         for (const k of STAT_KEYS) { const v = Math.round(S.stats[k]) - Math.round(before[k]); if (v) delta[k] = v; }
-        notes.unshift({ type: 'time', years: target - startAge, income: round1(income), spend: round1(-spend), net: round1(S.money - m0), delta });
+        notes.unshift({ type: 'time', years: target - startAge, income: round1(income), spend: round1(out), net: round1(assets(S) - m0), delta });
       }
       return notes;
     }
     function closeLedger(S) {
-      const L = S.ledger; L.stage = stageOf(S.age); L.end = round1(S.money);
-      for (const k in L) if (typeof L[k] === 'number' && k !== 'stage') L[k] = round1(L[k]);
-      S.ledgers.push(L); S.ledger = emptyLedger();
+      const L = S.ledger; L.stage = stageOf(S.age); L.end = assets(S); L.worth = netWorth(S);
+      for (const k in L) if (k !== 'stage') L[k] = round1(L[k]);
+      S.ledgers.push(L); S.ledger = emptyLedger(assets(S));
+    }
+    function closeFocus(S) {
+      if (!S.focus) return;
+      const sum = {}; for (const k in S.focus.sum) { const v = Math.round(S.focus.sum[k]); if (v) sum[k] = v; }
+      S.focusLog.push({ stage: S.focus.stage, key: S.focus.key, sum });
+      S.focus = null;
+      for (const f of Object.keys(S.flags)) if (f.startsWith('focus_')) delete S.flags[f];
+    }
+    function setFocus(S, key) {
+      const stage = S.slots[S.i] && S.slots[S.i].stage;
+      if (S.phase !== 'focus' || !FOCUS_STAGE[stage] || !FOCUS_STAGE[stage][key]) return false;
+      S.focus = { key, stage, sum: {} };
+      addFlag(S, 'focus_' + key, null);
+      S.phase = 'choice';
+      prepare(S);
+      return true;
+    }
+    // 健康長期很差、一再住院，會縮短壽命。後面的題目會排得比較近，但每個人都能走完晚年。
+    function fitLife(S) {
+      const end = clamp(LAST_AGE - S.hospital * 2 - (has(S, 'disabled') ? 3 : 0) - (S.stats.health < 25 ? 3 : 0), Math.max(74, S.age), S.lifeEnd);
+      if (end >= S.lifeEnd) return;
+      const from = Math.max(S.age, 71);
+      for (const s of S.slots.slice(S.i)) if (s.stage === 7) s.age = Math.round(from + Math.max(0, s.age - from) * (end - from) / Math.max(1, S.lifeEnd - from));
+      S.lifeEnd = end;
     }
 
     /* ---------- 選出這一題 ---------- */
     function usable(S, e, age) {
       return fits(e, age) && !(e.id in S.seen && (e.once || age - S.seen[e.id] < REPEAT_GAP)) && meets(S, e.conditions);
+    }
+    // 和最近三題、五年內的題目，或下一個共同題太像，就先不要出現
+    function tooSimilar(S, e) {
+      const recent = S.history.filter((h, i) => i >= S.history.length - 3 || S.age - h.age <= 5).map(h => byId.get(h.id));
+      const nextShared = S.slots.slice(S.i + 1, S.i + 3).map(s => byId.get(s.id));
+      return recent.concat(nextShared).some(o => o && similarity(o, e) > SIMILAR);
     }
     function pick(S, slot) {
       const { seed } = S, age = slot.age;
@@ -455,26 +701,35 @@
       if (slot.kind === 'shared' && byId.has(slot.id) && usable(S, byId.get(slot.id), age)) return byId.get(slot.id);
       const free = events.filter(e => !e.milestone && usable(S, e, age));
       if (slot.kind === 'echo') {
-        const ev = best(free.filter(hasConditions), seed, 'echo');
+        const list = free.filter(hasConditions), focus = S.focus && FOCUS[S.focus.key].stat;
+        const ev = best(list.filter(e => !tooSimilar(S, e)), seed, 'echo', focus);
         if (ev) return ev;
       }
       // 備用：避開已排給後面題目的事件，這樣全班的共同題不會亂掉
+      const calm = list => { const ok = list.filter(e => !tooSimilar(S, e)); return ok.length ? ok : list; };
       const planned = new Set(S.slots.slice(S.i + 1).map(s => s.id).filter(Boolean));
-      return best(free.filter(e => !hasConditions(e) && !planned.has(e.id)), seed, 'shared') || best(free.filter(e => !planned.has(e.id)), seed, 'any') || best(free, seed, 'any')
+      return best(calm(free.filter(e => !hasConditions(e) && !planned.has(e.id))), seed, 'shared') || best(calm(free.filter(e => !planned.has(e.id))), seed, 'any') || best(calm(free), seed, 'any')
         || best(events.filter(e => !e.milestone && e.ageMin <= STAGES[slot.stage].to && e.ageMax >= STAGES[slot.stage].from && !(e.id in S.seen) && meets(S, e.conditions)), seed, 'any');
     }
 
-    // 準備第 i 題；如果真的沒有適合的事件，就跳過這個位置
+    // 準備第 i 題；進入新階段時先停下來選生活重心；沒有適合的事件就跳過這個位置
     function prepare(S) {
       let notes = [];
-      const lastStage = S.i > 0 ? S.slots[S.i - 1].stage : -1;
       while (S.i < S.slots.length) {
         const slot = S.slots[S.i];
-        notes = notes.concat(advance(S, slot.age));
+        if (S.focusStage !== slot.stage) {
+          S.focusStage = slot.stage;
+          notes = notes.concat(advance(S, STAGES[slot.stage].from));
+          S.phase = 'focus';
+          S.cur = { id: null, notes, stage: slot.stage };
+          return;
+        }
+        if (slot.stage === 7) fitLife(S);
+        notes = notes.concat(advance(S, Math.max(S.age, slot.age)));
         const ev = pick(S, slot);
         if (ev) {
           S.phase = 'choice';
-          S.cur = { id: ev.id, notes, newStage: slot.stage !== lastStage, because: because(S, ev) };
+          S.cur = { id: ev.id, notes, because: because(S, ev) };
           return;
         }
         S.slots.splice(S.i, 1);
@@ -482,8 +737,8 @@
       finish(S, notes);
     }
     function finish(S, notes) {
-      notes = notes.concat(advance(S, LAST_AGE));
-      closeLedger(S);
+      advance(S, Math.max(S.age, S.lifeEnd));
+      closeLedger(S); closeFocus(S);
       S.phase = 'end';
       S.cur = null;
       S.result = summarize(S);
@@ -504,33 +759,62 @@
       if (f.startsWith('job_') && !has(S, f)) S.work.jobYears = 0;
       if (!has(S, f)) { S.flags[f] = S.age; if (source != null) S.sources[f] = source; }
     }
+    const lockReason = (S, c) => c.relief && S.reliefUsed >= RELIEF_MAX ? `債務協商一生最多 ${RELIEF_MAX} 次，機會已經用完了` : !meets(S, c.requires) ? c.lockedText || '目前的條件還不能選' : '';
     function applyOutcome(S, o, source) {
-      const before = Object.assign({}, S.stats), delta = {};
-      for (const k in o.effects || {}) {
-        let v = o.effects[k]; const now = S.stats[k];
-        if (v > 0 && now > 55) v *= clamp((100 - now) / 45, 0.08, 1);  // 越高越難再進步
-        if (v < 0 && now < 30) v *= clamp(now / 30, 0.35, 1);          // 越低越不會一次跌到底
-        S.stats[k] = clamp(now + v, 5, 98);
+      const before = Object.assign({}, S.stats), acc0 = Object.assign({}, S.acc), m0 = assets(S), aid0 = S.ledger.aid, delta = {}, why = { fromSave: 0, toDebt: 0, aid: 0 }, tips = [], a = S.acc;
+      for (const k in o.effects || {}) shift(S, k, gain(S.stats[k], o.effects[k]));
+      if (o.healthCap) {
+        S.healthCap = clamp(S.healthCap + o.healthCap, 40, 100);
+        if (o.healthCap < 0) addFlag(S, 'injury', source);
+        tips.push(o.healthCap < 0 ? `身體留下影響，健康上限變成 ${S.healthCap}。` : `身體慢慢恢復，健康上限回到 ${S.healthCap}。`);
+        shift(S, 'health', 0);
       }
       for (const k of STAT_KEYS) { const d = Math.round(S.stats[k]) - Math.round(before[k]); if (d) delta[k] = d; }
       let money = o.money || 0, saved = 0;
       if (o.insurable && money < 0 && has(S, 'insurance')) { saved = round1(-money * 0.65); money = round1(money + saved); }
-      if (S.age < 19 && S.money + money < 0) money = -Math.max(0, S.money); // 未成年時，不夠的由家人先付
-      S.money += money;
-      if (o.loan) {
-        const l = o.loan, r = l.rate / 100;
-        S.loans.push({ name: l.name, amount: l.amount, left: l.amount, rate: l.rate, years: l.years, payment: round1(r ? l.amount * r / (1 - Math.pow(1 + r, -l.years)) : l.amount / l.years) });
+      if (S.age < 19 && a.cash + a.save + money < 0) money = -Math.max(0, a.cash + a.save); // 未成年時，不夠的由家人先付
+      addMoney(S, money, why);
+      for (const k in o.accounts || {}) {
+        a[k] += o.accounts[k];
+        if (k === 'debt') { if (a.debt < 0) { a.cash -= a.debt; a.debt = 0; } if (a.debt > DEBT_LIMIT) { S.ledger.aid += a.debt - DEBT_LIMIT; a.debt = DEBT_LIMIT; } }
+        else if (a[k] < 0) { const lack = -a[k]; a[k] = 0; spend(S, lack, why); }
       }
-      const gained = [], lost = [];
-      for (const f of o.flagsRemove || []) if (has(S, f)) { delete S.flags[f]; delete S.sources[f]; if (flagNames[f]) lost.push(flagNames[f]); }
-      for (const f of o.flagsAdd || []) { if (!has(S, f) && flagNames[f]) gained.push(flagNames[f]); addFlag(S, f, source); }
-      return { delta, money: round1(money), saved, gained, lost };
+      if (o.transfer) {
+        const v = a[o.transfer.from] * o.transfer.percent / 100;
+        a[o.transfer.from] -= v; a[o.transfer.to] += v;
+      }
+      if (o.relief && a.debt > 0) {
+        const v = a.debt * o.relief / 100; a.debt -= v; S.reliefUsed++;
+        delete S.flags.credit_bad; addFlag(S, 'credit_bad', source); delete S.flags.credit_debt;
+        tips.push(`協商後少還 ${round1(v)} 萬元，但信用會受損好幾年。債務協商一生最多 ${RELIEF_MAX} 次，你已經用了 ${S.reliefUsed} 次。`);
+      }
+      if (why.fromSave > 0.04) tips.push(`現金不夠，從存款補了 ${round1(why.fromSave)} 萬元。`);
+      if (why.toDebt > 0.04) tips.push(`現金和存款都不夠，剩下的 ${round1(why.toDebt)} 萬元變成負債，之後要付利息。`);
+      if (why.aid > 0.04) tips.push(`銀行不再借你錢了，不足的 ${round1(why.aid)} 萬元由社會救助幫忙。`);
+      S.ledger.event += assets(S) - m0 - (S.ledger.aid - aid0);
+      let loan = null;
+      if (o.loan) {
+        const l = Object.assign({}, o.loan); if (has(S, 'credit_bad')) l.rate = round1(l.rate + 2.5);
+        const r = l.rate / 100;
+        S.loans.push({ name: l.name, amount: l.amount, left: l.amount, rate: l.rate, years: l.years, payment: round1(r ? l.amount * r / (1 - Math.pow(1 + r, -l.years)) : l.amount / l.years) });
+        loan = l;
+        if (l.rate !== o.loan.rate) tips.push('因為信用受損，這次借錢的利率比別人高。');
+      }
+      if (o.house) S.house = o.house;
+      const accounts = {}; for (const k of ACCOUNTS) { const d = round1(a[k] - acc0[k]); if (Math.abs(d) >= 0.1) accounts[k] = d; }
+      const gained = [], lost = [], nameOf = f => flagNames[f] || (STATES[f] && STATES[f].name);
+      for (const f of o.flagsRemove || []) if (has(S, f)) { delete S.flags[f]; delete S.sources[f]; if (nameOf(f)) lost.push(nameOf(f)); if (f === 'addict_phone') S.track.screen = 0; if (f === 'isolated') S.track.lonely = 0; }
+      for (const f of o.flagsAdd || []) { if (!has(S, f) && nameOf(f)) gained.push(nameOf(f)); addFlag(S, f, source); }
+      if ((o.flagsAdd || []).includes('partner')) delete S.flags.separated;
+      return { delta, money: round1(assets(S) - m0), saved, gained, lost, accounts, tips, loan };
     }
 
     const isOpen = (S, ev, i) => {
-      if (meets(S, ev.choices[i].requires)) return true;
-      return i === ev.choices.length - 1 && !ev.choices.some(c => meets(S, c.requires)); // 保險：不會全部鎖住
+      if (!lockReason(S, ev.choices[i])) return true;
+      return i === ev.choices.length - 1 && !ev.choices.some(c => !lockReason(S, c)); // 保險：不會全部鎖住
     };
+    // 選項順序每題打亂。同一個班級代碼的順序相同，方便討論
+    const orderOf = (S, ev) => ev.choices.map((c, i) => i).sort((x, y) => roll(`${S.seed}|order|${ev.id}|${x}`) - roll(`${S.seed}|order|${ev.id}|${y}`));
     function chances(S, choice) {
       const list = choice.probability.map(p => {
         let c = p.chance;
@@ -544,7 +828,7 @@
     function choose(S, index) {
       const ev = S.cur && byId.get(S.cur.id);
       if (S.phase !== 'choice' || !ev || !ev.choices[index] || !isOpen(S, ev, index)) return false;
-      const c = ev.choices[index], at = S.history.length, h0 = Object.assign({}, S.stats), m0 = S.money;
+      const c = ev.choices[index], at = S.history.length, h0 = Object.assign({}, S.stats), m0 = assets(S), acc0 = Object.assign({}, S.acc);
       const parts = [applyOutcome(S, c, at)];
       let result = c.result, chance = null, helped = false, final = c;
       if (c.probability && c.probability.length) {
@@ -557,22 +841,23 @@
         parts.push(applyOutcome(S, final, at));
         result += final.result;
       }
-      const delta = {};
+      const delta = {}, accounts = {};
       for (const k of STAT_KEYS) { const d = Math.round(S.stats[k]) - Math.round(h0[k]); if (d) delta[k] = d; }
+      for (const k of ACCOUNTS) { const d = round1(S.acc[k] - acc0[k]); if (Math.abs(d) >= 0.1) accounts[k] = d; }
       const delays = (c.delayedEffects || []).concat(final !== c && final.delayedEffects || []);
       for (const d of delays) S.delayed.push(Object.assign({}, d, { at: S.age + d.years, from: at, fromAge: S.age }));
-      const weightOfChoice = STAT_KEYS.reduce((a, k) => a + Math.abs(S.stats[k] - h0[k]), 0) + Math.min(10, Math.abs(S.money - m0) / 12);
+      const weightOfChoice = STAT_KEYS.reduce((a, k) => a + Math.abs(S.stats[k] - h0[k]), 0) + Math.min(10, Math.abs(assets(S) - m0) / 12);
       const newFlags = (c.flagsAdd || []).concat(final !== c && final.flagsAdd || []);
       S.history.push({
-        id: ev.id, age: S.age, stage: stageOf(S.age), title: ev.title, choice: c.text, result, delta, money: round1(S.money - m0),
+        id: ev.id, age: S.age, stage: stageOf(S.age), title: ev.title, choice: c.text, result, delta, money: round1(assets(S) - m0),
         impact: round1(weightOfChoice + newFlags.length * 1.5 + (ev.milestone && ev.milestone !== 'final' ? 5 : 0) + (chance != null && chance < 30 ? 2 : 0)), echoes: 0, chance
       });
       if (S.cur.because && S.history[S.cur.because.index]) S.history[S.cur.because.index].echoes++;
       S.seen[ev.id] = S.age;
       S.cur.outcome = {
-        title: ev.title, choice: c.text, result, delta, money: round1(S.money - m0), saved: parts.reduce((a, p) => a + p.saved, 0),
+        title: ev.title, choice: c.text, result, delta, money: round1(assets(S) - m0), saved: parts.reduce((a, p) => a + p.saved, 0),
         gained: [].concat(...parts.map(p => p.gained)), lost: [].concat(...parts.map(p => p.lost)), chance, helped,
-        later: delays.length > 0, loan: c.loan || (final !== c && final.loan) || null
+        later: delays.length > 0, loan: (parts.find(p => p.loan) || {}).loan || null, accounts, tips: [].concat(...parts.map(p => p.tips))
       };
       S.phase = 'result';
       return true;
@@ -585,9 +870,13 @@
     }
 
     /* ---------- 結局 ---------- */
+    // 身心或人際太低時，不會得到全面正面的結局（endings.js 裡標了 hard: true 的才可以）
+    const outOfBalance = S => S.stats.health < 25 || S.stats.happy < 35 || S.stats.social < 32;
     function rankEndings(S) {
-      return endings.filter(e => meets(S, e.conditions)).map(e => {
-        let score = e.base || 0;
+      const rough = outOfBalance(S), mean = STAT_KEYS.reduce((a, k) => a + S.stats[k], 0) / STAT_KEYS.length;
+      const list = endings.filter(e => meets(S, e.conditions)), kept = list.filter(e => !!e.hard === rough);
+      return (kept.length ? kept : list).map(e => {
+        let score = (e.base || 0) + (mean - 50) * 0.05;
         for (const k in e.weights || {}) score += S.stats[k] * e.weights[k];
         for (const f in e.bonus || {}) if (has(S, f)) score += e.bonus[f];
         return { id: e.id, score };
@@ -597,14 +886,38 @@
       const top = rankEndings(S)[0];
       const score = h => h.impact + h.echoes * 5;
       const turning = S.history.map((h, i) => ({ i, s: score(h) })).sort((a, b) => b.s - a.s).slice(0, 5).map(x => x.i).sort((a, b) => a - b);
-      return { ending: top ? top.id : null, turning, money: round1(S.money), stats: Object.assign({}, S.stats) };
+      const index = Math.max(0, endings.findIndex(e => top && e.id === top.id));
+      return { ending: top ? top.id : null, turning, worth: round1(netWorth(S)), stats: Object.assign({}, S.stats), code: makeResultCode(index, S.length, S.stats, netWorth(S), S.seed + S.nick + S.history.map(h => h.choice).join('')) };
     }
 
     /* ---------- 讀取舊存檔 ---------- */
+    // 1.0 版的存檔：補上識讀力、分帳與家庭卡，題目位置照舊
+    function upgrade(S) {
+      const swap = { family_rich: 'family_dual', family_mid: 'family_public', family_low: 'family_farm' };
+      for (const f in swap) if (f in S.flags) { S.flags[swap[f]] = S.flags[f]; delete S.flags[f]; }
+      if (S.cards && swap[S.cards.family]) S.cards.family = swap[S.cards.family];
+      const m = Number(S.money) || 0, put = Math.max(0, m), inv = 'invest_index' in S.flags ? Math.max(0, put - 20) * 0.4 : 0, cash = Math.min(put, 10);
+      S.acc = { cash, save: put - cash - inv, invest: inv, debt: Math.max(0, -m) };
+      S.stats.literacy = clamp(30 + Math.min(16, Math.max(0, S.age - 6)) * 0.75 + (S.flags.scam_aware != null ? 6 : 0) + (S.flags.ai_skill != null ? 6 : 0) + (S.flags.reading_habit != null ? 4 : 0), 0, 90);
+      S.healthCap = S.flags.injury != null ? 90 : 100;
+      const buy = (S.history || []).find(h => String(h.choice).includes('買') && h.title === '房子是租還是買');
+      S.house = S.flags.home_own != null ? (buy && buy.choice.includes('70') ? 450 : 650) : 0;
+      Object.assign(S, { reliefUsed: 0, hospital: 0, lifeEnd: LAST_AGE, track: {}, focus: null, focusLog: [], classCode: null, loans: S.loans || [] });
+      S.focusStage = S.slots[S.i] ? S.slots[S.i].stage : 7; // 目前階段沒有重心，下一個階段開始選
+      const L = emptyLedger(0); for (const k of FLOWS) L[k] = Number((S.ledger || {})[k]) || 0;
+      L.start = assets(S) - FLOWS.reduce((a, k) => a + L[k], 0); S.ledger = L;
+      for (const old of S.ledgers || []) for (const k of FLOWS) old[k] = Number(old[k]) || 0;
+      if (S.phase === 'end') S.result = null;
+      S.format = SAVE_FORMAT; delete S.money;
+      return S;
+    }
     function restore(raw) {
       let S;
       try { S = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return null; }
-      if (!isObj(S) || S.format !== SAVE_FORMAT || !Array.isArray(S.slots) || !isObj(S.stats) || !isObj(S.flags) || !Array.isArray(S.history)) return null;
+      if (!isObj(S) || ![1, SAVE_FORMAT].includes(S.format) || !Array.isArray(S.slots) || !isObj(S.stats) || !isObj(S.flags) || !Array.isArray(S.history)) return null;
+      if (S.format === 1) upgrade(S);
+      if (!isObj(S.acc) || ACCOUNTS.some(k => !Number.isFinite(S.acc[k]))) return null;
+      if (S.phase === 'focus' && !S.slots[S.i]) return null;
       if (S.phase === 'choice') {
         const ev = S.cur && byId.get(S.cur.id);
         if (!ev) { // 這個事件已經從事件庫移除：同一個位置換一題，不重算時間
@@ -618,10 +931,10 @@
       return S;
     }
 
-    return { events, errors, byId, jobs, flagNames, endings, version, newGame, choose, next, restore, plan, isOpen, chances, rankEndings, jobOf, salaryOf, meets, applyOutcome };
+    return { setFocus, orderOf, lockReason, market, similarity, assets, netWorth, loanLeft, events, errors, byId, jobs, flagNames, endings, version, newGame, choose, next, restore, plan, isOpen, chances, rankEndings, jobOf, salaryOf, meets, applyOutcome };
   }
 
-  const api = { GAME_VERSION, STATS, STAT_KEYS, STAGES, LENGTHS, MILESTONES, CARDS, ENGINE_FLAGS, statName, stageOf, roll, checkEvent, checkEvents, createEngine };
+  const api = { GAME_VERSION, STATS, STAT_KEYS, STAGES, LENGTHS, MILESTONES, CARDS, ENGINE_FLAGS, FOCUS, FOCUS_STAGE, STATES, ACCOUNTS, ASSET_BANDS, SIMILAR, similarity, assets, netWorth, makeClassCode, readClassCode, makeResultCode, readResultCode, statName, stageOf, roll, checkEvent, checkEvents, createEngine };
   root.LifeGame = api;
 
   if (typeof document === 'undefined') return;
@@ -641,13 +954,16 @@
 
   const app = $('#app');
   let engine = null, S = null, lockUntil = 0;
-  const setting = Object.assign({ length: 'standard', mode: 'random', seed: '' }, store.get('settings'));
+  const setting = Object.assign({ length: 'standard' }, store.get('settings'));
+  let joinCode = store.get('class') || ''; // 這台裝置要加入的班級代碼
   let draft = null;
 
   /* ---------- 圖示 ---------- */
   const ICONS = {
     health: '<path d="M12 21S3 14.500 3 8.500A5 5 0 0 1 12 6a5 5 0 0 1 9 2.500C21 14.500 12 21 12 21z"/>',
     skill: '<path d="M12 6C9 4 6 4 3 4.500V19c3-.5 6-.5 9 1.500 3-2 6-2 9-1.500V4.500C18 4 15 4 12 6zm-1 2.500v9M13 8.500v9" /><path d="M12 6.500V20" stroke="#fff" stroke-width="1.500"/>',
+    literacy: '<path d="M10 2a8 8 0 1 0 4.900 14.300l5 5 2.400-2.400-5-5A8 8 0 0 0 10 2z"/><path d="M6.500 10l2.500 2.700 4.700-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    alert: '<path d="M12 2l11 20H1z"/><path d="M12 9v6M12 18v.500" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>',
     social: '<circle cx="8" cy="8" r="4"/><circle cx="17" cy="9" r="3"/><path d="M1 20c0-5 3-7 7-7s7 2 7 7zM16 13.500c4 0 7 1.500 7 6.500h-6c0-3-.500-5-1-6.500z"/>',
     happy: '<circle cx="12" cy="12" r="10"/><path d="M7.500 13.500c2 4 7 4 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="8.500" cy="9.500" r="1.400" fill="#fff"/><circle cx="15.500" cy="9.500" r="1.400" fill="#fff"/>',
     finance: '<path d="M4 12a8 6.500 0 0 1 13-5l3-1.500-.500 4 2.500 2v4l-3 1-1.500 4h-3l-.500-2h-4l-.500 2h-3L5.500 17A7 7 0 0 1 4 12z"/><path d="M9 8.500h4" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/>',
@@ -755,7 +1071,7 @@
   const familyLook = (look, n) => ({ skin: look.skin, hair: ((look.hair || 0) + n) % 4, style: ((look.style || 0) + n * 2 + 1) % 5, cloth: ((look.cloth || 0) + n + 1) % 5 });
   function sceneSvg(S, label, art) {
     const stage = stageOf(S.age), sky = SKY[stage], region = CARDS.region.find(c => has(S, c.id));
-    const st = STAGES[stage], job = engine.jobOf(S), mood = S.stats.happy < 42 ? 'low' : 'good';
+    const st = STAGES[stage], job = engine.jobOf(S), mood = S.stats.happy < 45 || S.stats.health < 28 ? 'low' : 'good';
     const id = 'sky' + Math.floor(S.age) + (art || '');
     const people = [];
     if (has(S, 'partner')) people.push(person(familyLook(S.look, 1), st.look, 505, 366, .92, { cane: false }));
@@ -810,6 +1126,7 @@
     show(`<main class="home">${heroSvg()}<div class="home-panel"><h1 data-focus>我的人生我選擇</h1>
       <p>從出生到八十五歲，每個選擇都有得到，也有放下。沒有標準答案，走出來的就是你的路。</p>
       <div class="row">${saved && saved.phase !== 'end' ? `<button class="btn main" data-do="continue">繼續 ${esc(saved.nick)} 的人生（${saved.age} 歲）</button><button class="btn" data-do="setup">開始新的人生</button>` : `<button class="btn main" data-do="setup">開始新的人生</button>`}
+      <button class="btn" data-do="join">輸入班級代碼</button>
       ${saved && saved.phase === 'end' ? '<button class="btn" data-do="continue">看上次的結果</button>' : ''}<button class="btn plain" data-do="teacher">老師討論頁</button></div>
       <p class="small">不用登入，進度只存在這台裝置的瀏覽器裡。${found.length ? `你已經遇見 ${found.length}／${engine.endings.length} 種結局。` : ''}</p>${problemBox()}</div></main>`, 'is-home');
   }
@@ -817,9 +1134,16 @@
   /* ---------- 開局設定 ---------- */
   const NICKS = ['小海豚', '阿榕', '山豬寶', '雲朵', '芒果冰', '石虎', '小番薯', '飛魚', '樹懶君', '星星糖'];
   const any = a => a[Math.floor(Math.random() * a.length)];
-  function setup() {
-    draft = { nick: any(NICKS), look: { skin: 1, hair: 0, style: 0, cloth: 1 }, cards: { region: null, family: null, talent: null } };
+  function setup(cls) {
+    draft = { nick: any(NICKS), look: { skin: 1, hair: 0, style: 0, cloth: 1 }, cards: { region: null, family: null, talent: null }, cls: cls && cls.code ? cls : null };
+    if (draft.cls) draft.cards = Object.assign({}, draft.cls.cards);
     lookStep();
+  }
+  function join() {
+    show(`<main class="page narrow"><h1 data-focus>加入班級</h1><p>輸入老師給的代碼，全班的起點和共同事件都一樣，不同的是你們各自的選擇。</p>
+      <label class="field" for="code">班級代碼（8 個英文或數字）</label><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="例如 ABCD-2345" value="${esc(joinCode)}">
+      <p class="warn" id="warn" role="alert"></p><div class="row end"><button class="btn plain" data-do="home">回首頁</button><button class="btn main" data-do="join-ok">加入</button></div>
+      <p class="small">沒有代碼也能玩，回首頁按「開始新的人生」就可以。</p></main>`);
   }
   function lookStep() {
     const l = draft.look, sw = (k, name) => `<fieldset><legend>${name}</legend><div class="swatches">${LOOKS[k].map((c, i) => `<label class="swatch"><input type="radio" name="${k}" value="${i}" ${l[k] === i ? 'checked' : ''}><span style="background:${c}"></span><b class="sr">${name} ${i + 1}</b></label>`).join('')}</div></fieldset>`;
@@ -828,35 +1152,38 @@
       <label class="field" for="nick">幫角色取一個暱稱（請不要用真實姓名）</label><div class="row"><input id="nick" maxlength="8" autocomplete="off" value="${esc(draft.nick)}"><button class="btn" data-do="dice-nick">換一個</button></div>
       <fieldset><legend>髮型</legend><div class="chips">${LOOKS.style.map(([, n], i) => `<label class="chip"><input type="radio" name="style" value="${i}" ${l.style === i ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>
       ${sw('hair', '髮色')}${sw('skin', '膚色')}${sw('cloth', '衣服顏色')}</div></div>
-      <div class="row end"><button class="btn plain" data-do="home">回首頁</button><button class="btn main" data-do="to-cards">下一步：抽起始卡</button></div></main>`);
+      <div class="row end"><button class="btn plain" data-do="home">回首頁</button><button class="btn main" data-do="to-cards">下一步：${draft.cls ? '看起始卡' : '抽起始卡'}</button></div></main>`);
     mirror();
   }
   function mirror() { $('#mirror').innerHTML = `<svg viewBox="0 0 300 260" role="img" aria-label="角色預覽：小時候與長大後">${person(draft.look, 'child', 92, 244, 1.050, { wave: true })}${person(draft.look, 'adult', 212, 244, 1.050)}</svg>`; }
+  // 班級模式：起始卡已經由老師或代碼決定
+  function classStep() {
+    const c = draft.cls, names = { region: '生活地區', family: '家庭背景', talent: '興趣天賦' };
+    show(`<main class="page"><p class="step">第 2 步，共 2 步</p><h1 data-focus>你們班的起點</h1><p>班級代碼 <b>${c.code}</b>，${LENGTHS[c.length].name}（約 ${LENGTHS[c.length].total} 個選擇，${LENGTHS[c.length].time}）。全班從同一個地方出發，接下來就看每個人的選擇了。</p>
+      <div class="cards">${Object.keys(names).map(k => { const d = CARDS[k].find(x => x.id === c.cards[k]); return `<div class="face fixed"><span class="small">${names[k]}</span><b>${d.name}</b><span class="pro">優點：${d.pro}</span><span class="con">挑戰：${d.con}</span></div>`; }).join('')}</div>
+      <div class="row end"><button class="btn plain" data-do="to-look">上一步</button><button class="btn main" data-do="start">出生吧！</button></div>
+      ${store.get('save') ? '<p class="small right">開始後，這台裝置上次的進度會被新的人生取代。</p>' : ''}</main>`);
+  }
   function cardStep() {
-    const kinds = [['region', '生活地區'], ['family', '家庭資源'], ['talent', '興趣天賦']], ready = kinds.every(([k]) => draft.cards[k]);
+    if (draft.cls) return classStep();
+    const kinds = [['region', '生活地區'], ['family', '家庭背景'], ['talent', '興趣天賦']], ready = kinds.every(([k]) => draft.cards[k]);
     const y = window.scrollY;
-    show(`<main class="page"><p class="step">第 2 步，共 3 步</p><h1 data-focus>抽三張起始卡</h1><p>沒有人能決定自己出生在哪裡。每張卡都有優點，也有限制；它會影響機會，但不會決定你的人生。</p>
+    show(`<main class="page"><p class="step">第 2 步，共 3 步</p><h1 data-focus>抽三張起始卡</h1><p>沒有人能決定自己出生在哪裡。每張卡都有優點，也有挑戰，沒有哪一張比較好；它會影響機會，但不會決定你的人生。</p>
       <div class="row"><button class="btn main" data-do="draw-cards">隨機抽三張</button><span class="small">或是在下面自己選</span></div>
-      ${kinds.map(([k, n]) => `<fieldset class="deck"><legend>${n}</legend><div class="cards">${CARDS[k].map(c => `<label class="card"><input type="radio" name="card-${k}" value="${c.id}" ${draft.cards[k] === c.id ? 'checked' : ''}><span class="face"><b>${c.name}</b><span class="pro">優點：${c.pro}</span><span class="con">限制：${c.con}</span></span></label>`).join('')}</div></fieldset>`).join('')}
+      ${kinds.map(([k, n]) => `<fieldset class="deck"><legend>${n}</legend><div class="cards">${CARDS[k].map(c => `<label class="card"><input type="radio" name="card-${k}" value="${c.id}" ${draft.cards[k] === c.id ? 'checked' : ''}><span class="face"><b>${c.name}</b><span class="pro">優點：${c.pro}</span><span class="con">挑戰：${c.con}</span></span></label>`).join('')}</div></fieldset>`).join('')}
       <div class="row end sticky"><button class="btn plain" data-do="to-look">上一步</button><button class="btn main" data-do="to-mode" id="card-next" ${ready ? '' : 'disabled'}>${ready ? '下一步：選遊玩長度' : '請先選好三張卡'}</button></div></main>`);
     if (draft.scroll) window.scrollTo(0, y);
   }
-  function modeFields() {
-    return `<fieldset><legend>遊玩長度</legend><div class="cards">${Object.entries(LENGTHS).map(([k, l]) => `<label class="card"><input type="radio" name="length" value="${k}" ${setting.length === k ? 'checked' : ''}><span class="face"><b>${l.name}</b><span>約 ${l.total} 個選擇</span><span>${l.time}</span></span></label>`).join('')}</div></fieldset>
-      <fieldset><legend>題目怎麼抽</legend><div class="cards two"><label class="card"><input type="radio" name="mode" value="class" ${setting.mode === 'class' ? 'checked' : ''}><span class="face"><b>全班相同種子</b><span>輸入一樣的班級密碼，大家會遇到相同的共同事件，方便一起討論。</span></span></label>
-      <label class="card"><input type="radio" name="mode" value="random" ${setting.mode === 'random' ? 'checked' : ''}><span class="face"><b>每個人隨機</b><span>每次都抽到不同的事件，適合重玩比較。</span></span></label></div></fieldset>
-      <div id="seed-box" ${setting.mode === 'class' ? '' : 'hidden'}><label class="field" for="seed">班級密碼（老師公布的數字或文字）</label><input id="seed" maxlength="20" autocomplete="off" value="${esc(setting.seed)}" placeholder="例如 601"></div>`;
-  }
+  const lengthFields = () => `<fieldset><legend>遊玩長度</legend><div class="cards">${Object.entries(LENGTHS).map(([k, l]) => `<label class="card"><input type="radio" name="length" value="${k}" ${setting.length === k ? 'checked' : ''}><span class="face"><b>${l.name}</b><span>約 ${l.total} 個選擇</span><span>${l.time}</span></span></label>`).join('')}</div></fieldset>`;
   function modeStep() {
-    show(`<main class="page"><p class="step">第 3 步，共 3 步</p><h1 data-focus>這次要玩多久？</h1><p>不管選哪一種，都會從出生一路走到八十五歲。</p>${modeFields()}
-      <p class="warn" id="warn" role="alert"></p><div class="row end"><button class="btn plain" data-do="to-cards">上一步</button><button class="btn main" data-do="start">出生吧！</button></div>
+    show(`<main class="page"><p class="step">第 3 步，共 3 步</p><h1 data-focus>這次要玩多久？</h1><p>不管選哪一種，都會從出生一路走到八十五歲。</p>${lengthFields()}
+      <p class="small">題目每次都會重新抽。想和全班玩一樣的題目，請回首頁輸入班級代碼。</p><div class="row end"><button class="btn plain" data-do="to-cards">上一步</button><button class="btn main" data-do="start">出生吧！</button></div>
       ${store.get('save') ? '<p class="small right">開始後，這台裝置上次的進度會被新的人生取代。</p>' : ''}</main>`);
   }
   function begin() {
-    const seed = setting.mode === 'class' ? setting.seed.trim() : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    if (!seed) { $('#warn').textContent = '請先輸入班級密碼，或改選「每個人隨機」。'; $('#seed').focus(); return; }
+    const c = draft.cls, seed = c ? c.seed : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     store.set('settings', setting);
-    S = engine.newGame({ nick: draft.nick, look: draft.look, cards: draft.cards, length: setting.length, mode: setting.mode, seed });
+    S = engine.newGame({ nick: draft.nick, look: draft.look, cards: draft.cards, length: c ? c.length : setting.length, mode: c ? 'class' : 'random', classCode: c && c.code, seed });
     save(); render();
   }
 
@@ -866,8 +1193,20 @@
     if (money) out.push(`<span class="delta ${money > 0 ? 'up' : 'down'}">${icon('money')}金錢 ${signed(money)} 萬</span>`);
     return out.length ? `<div class="deltas${big ? ' big' : ''}">${out.join('')}</div>` : '';
   };
-  const statBars = (stats, d = {}) => `<ul class="stats">${STATS.map(s => { const v = Math.round(stats[s.key]); return `<li class="s-${s.key}"><span class="s-name">${icon(s.key)}${s.name}</span><span class="bar" role="img" aria-label="${s.name} ${v}，滿分 100"><i style="width:${v}%"></i></span><b>${v}${d[s.key] ? `<em class="${d[s.key] > 0 ? 'up' : 'down'}">${signed(d[s.key])}</em>` : ''}</b></li>`; }).join('')}</ul>`;
-  const loanLeft = S => S.loans.reduce((a, l) => a + l.left, 0);
+  const statBars = (stats, d = {}, cap = 100) => `<ul class="stats">${STATS.map(s => { const v = Math.round(stats[s.key]); return `<li class="s-${s.key}"><span class="s-name">${icon(s.key)}${s.name}</span><span class="bar" role="img" aria-label="${s.name} ${v}，滿分 100"><i style="width:${v}%"></i>${s.key === 'health' && cap < 98 ? `<u style="left:${cap}%"></u>` : ''}</span><b>${v}${d[s.key] ? `<em class="${d[s.key] > 0 ? 'up' : 'down'}">${signed(d[s.key])}</em>` : ''}</b></li>`; }).join('')}</ul>`;
+
+  const ACC_NAMES = { cash: '現金', save: '存款', invest: '投資', debt: '負債' };
+  // 負債＝一般欠款＋貸款
+  function purse(S) {
+    const a = S.acc, loan = loanLeft(S), worth = netWorth(S);
+    return `<div class="purse"><dl><div><dt>現金</dt><dd>${num(a.cash)}</dd></div><div><dt>存款</dt><dd>${num(a.save)}</dd></div><div><dt>投資</dt><dd>${num(a.invest)}</dd></div><div class="${a.debt + loan >= 0.05 ? 'owe' : ''}"><dt>負債</dt><dd>${num(a.debt + loan)}</dd></div></dl>
+      <p><b>淨資產 ${worth < 0 ? '−' : ''}${num(Math.abs(worth))} 萬元</b>${S.house ? `（含房子約 ${num(S.house)}）` : ''}${loan ? `<span>負債裡有貸款 ${num(loan)}</span>` : ''}</p></div>`;
+  }
+  const accountChips = d => { const k = ACCOUNTS.filter(x => d && d[x]); return k.length ? `<p class="hint">錢的變化：${k.map(x => `<b class="${(x === 'debt') === (d[x] > 0) ? 'down' : 'up'}">${ACC_NAMES[x]} ${signed(d[x])} 萬</b>`).join('　')}</p>` : ''; };
+  function stateList(S) {
+    const list = Object.keys(STATES).filter(f => has(S, f));
+    return list.length ? `<div class="states">${list.map(f => `<details><summary>${icon('alert')}${STATES[f].name}</summary><p>${STATES[f].effect}${f === 'injury' ? `（目前上限 ${S.healthCap}）` : ''}<br>怎麼好轉：${STATES[f].help}</p></details>`).join('')}</div>` : '';
+  }
 
   function whoAmI(S) {
     const job = engine.jobOf(S), names = [];
@@ -882,14 +1221,15 @@
   function noteHtml(n) {
     if (n.type === 'time') return `<div class="note time"><b>過了 ${n.years} 年</b>${S.age > 18 ? `<span>收入 ${num(n.income)} 萬，支出 ${num(n.spend)} 萬，${n.net >= 0 ? '多了' : '少了'} ${num(Math.abs(n.net))} 萬</span>` : ''}${Object.keys(n.delta).length ? `<span class="tiny">時間帶來的變化：${STAT_KEYS.filter(k => n.delta[k]).map(k => `${statName(k)} ${signed(n.delta[k])}`).join('、')}</span>` : ''}</div>`;
     if (n.type === 'echo') return `<div class="note echo"><b>${icon('echo')}${esc(n.title)}</b>${n.fromAge != null ? `<span class="tiny">來自你 ${n.fromAge} 歲時的選擇</span>` : ''}<span>${esc(n.text)}${n.saved ? `（保險幫你分擔了 ${num(n.saved)} 萬元）` : ''}</span>${deltaChips(n.delta, n.money)}</div>`;
+    if (n.type === 'state') return `<div class="note state ${n.on ? 'bad' : 'good'}"><b>${icon(n.on ? 'alert' : 'health')}${esc(n.title)}</b><span>${esc(n.text)}</span></div>`;
     return `<div class="note"><span>${esc(n.text)}</span></div>`;
   }
   function frame(inner, delta) {
-    const stage = stageOf(S.age), done = S.i + (S.phase === 'result' ? 1 : 0), total = S.slots.length, loan = loanLeft(S);
+    const stage = stageOf(S.age), done = S.i + (S.phase === 'result' ? 1 : 0), total = S.slots.length, worth = netWorth(S);
     return `<header class="hud"><button class="btn plain tight" data-do="home">存檔離開</button><div class="age"><b>${S.age}</b> 歲</div><div class="where"><span>${STAGES[stage].name}</span>
       <div class="progress" role="img" aria-label="進度：第 ${S.i + 1} 題，共 ${total} 題"><i style="width:${done / total * 100}%"></i>${STAGES.slice(1).map((_, i) => `<u style="left:${S.slots.filter(s => s.stage <= i).length / total * 100}%"></u>`).join('')}</div></div><div class="count">${S.i + 1}／${total}</div>
-      <div class="money ${S.money < 0 ? 'debt' : ''}">${icon('money')}<span><b>${S.money < 0 ? '負債 ' + num(-S.money) : num(S.money)}</b> 萬元</span>${loan ? `<small>貸款還剩 ${num(loan)} 萬</small>` : ''}</div></header>
-      <main class="play"><section class="side"><div class="picture">${sceneSvg(S, `${S.nick} ${S.age} 歲，${STAGES[stage].name}`)}<p class="tag"><b>${esc(S.nick)}</b>　${whoAmI(S).map(esc).join('・')}</p></div>${statBars(S.stats, delta)}</section><section class="event" aria-live="polite">${inner}</section></main>`;
+      <div class="money ${worth < 0 ? 'debt' : ''}">${icon('money')}<span><small>淨資產</small><b>${worth < 0 ? '−' : ''}${num(Math.abs(worth))}</b> 萬</span></div></header>
+      <main class="play"><section class="side"><div class="picture">${sceneSvg(S, `${S.nick} ${S.age} 歲，${STAGES[stage].name}`)}<p class="tag"><b>${esc(S.nick)}</b>　${whoAmI(S).map(esc).join('・')}</p></div>${statBars(S.stats, delta, S.healthCap)}${stateList(S)}${purse(S)}</section><section class="event" aria-live="polite">${inner}</section></main>`;
   }
 
   const LESSONS = {
@@ -900,18 +1240,22 @@
     7: ['夠用就好', '老年時，看病和生活都需要錢。但陪伴、健康和喜歡的事，常常比存款數字更讓人安心。']
   };
   function stageIntro() {
-    const stage = stageOf(S.age), st = STAGES[stage], L = S.ledgers[S.ledgers.length - 1], lesson = LESSONS[stage];
-    const rows = L && L.stage >= 3 ? [['薪水、退休金與家庭收入', L.income], ['生活費與稅', L.living], ['房租與居家', L.home], ['照顧孩子與長輩', L.family], ['學費與求學生活', L.study], ['保險費', L.cover], ['看醫生', L.medical], ['償還貸款', L.loan], ['存款利息或欠款利息', L.interest], ['投資漲跌', L.invest]].filter(r => Math.abs(r[1]) >= 0.5) : [];
+    const stage = S.cur.stage, st = STAGES[stage], L = S.ledgers[S.ledgers.length - 1], lesson = LESSONS[stage], F = S.focusLog[S.focusLog.length - 1], opts = FOCUS_STAGE[stage];
+    const order = Object.keys(opts).sort((a, b) => roll(`${S.seed}|focus|${stage}|${a}`) - roll(`${S.seed}|focus|${stage}|${b}`));
+    const rows = L && L.stage >= 3 ? [['薪水、退休金與家庭收入', L.income], ['生活費與稅', L.living], ['房租與居家', L.home], ['照顧孩子與長輩', L.family], ['學費與求學生活', L.study], ['保險費', L.cover], ['看醫生', L.medical], ['償還貸款', L.loan], ['存款利息減欠款利息', L.interest], ['投資漲跌', L.invest], ['社會救助', L.aid], ['選擇帶來的收入與花費', L.event]].filter(x => Math.abs(x[1] || 0) >= 0.5) : [];
     show(frame(`<div class="intro"><p class="step">人生第 ${stage + 1} 階段</p><h1 data-focus>${st.name}</h1><p class="lead">${st.intro}</p>
-      ${rows.length ? `<h2>上一個階段的收支</h2><table class="ledger">${rows.map(r => `<tr><td>${r[0]}</td><td class="${r[1] < 0 ? 'down' : 'up'}">${signed(r[1])} 萬</td></tr>`).join('')}</table><p class="small">另外，選擇裡的花費和收入已經在當時計算過了。階段結束時，你有 ${wan(L.end)}。</p>` : ''}
-      ${lesson ? `<div class="lesson"><b>${lesson[0]}</b><p>${lesson[1]}</p></div>` : ''}
-      <button class="btn main wide" data-do="intro-ok">走進這個階段</button></div>`), 'is-play');
+      ${F && F.stage === stage - 1 ? `<div class="lesson past"><b>${STAGES[F.stage].name}的重心：${FOCUS_STAGE[F.stage][F.key]}</b><p>${FOCUS[F.key].done}。${STAT_KEYS.some(k => F.sum[k]) ? `累積下來：${STAT_KEYS.filter(k => F.sum[k]).map(k => `${statName(k)} ${signed(F.sum[k])}`).join('、')}。` : ''}</p></div>` : ''}
+      ${S.cur.notes.filter(n => n.type !== 'time').map(noteHtml).join('')}
+      <h2>這段日子，你想把比較多時間放在哪裡？</h2><p class="small">其他事情也會做，只是時間比較少。這個選擇會影響整個階段，也會遇到不一樣的事。</p>
+      <div class="focuses">${order.map(k => `<button class="choice focus" data-focus-key="${k}">${icon(FOCUS[k].stat)}<span>${opts[k]}<small>多一點：${FOCUS[k].get}</small><small>少一點：${FOCUS[k].cost}</small></span></button>`).join('')}</div>
+      ${rows.length ? `<details class="book"><summary>上個階段的錢從哪裡來、到哪裡去</summary><table class="ledger"><tr><td>開始時（現金＋存款＋投資−欠款）</td><td>${num(L.start || 0)} 萬</td></tr>${rows.map(x => `<tr><td>${x[0]}</td><td class="${x[1] < 0 ? 'down' : 'up'}">${signed(x[1])} 萬</td></tr>`).join('')}<tr><td>結束時</td><td>${num(L.end)} 萬</td></tr></table></details>` : ''}
+      ${lesson ? `<div class="lesson"><b>${lesson[0]}</b><p>${lesson[1]}</p></div>` : ''}</div>`), 'is-play');
   }
 
   function render() {
     try {
       if (S.phase === 'end') return ending();
-      if (S.cur.newStage && !S.cur.introSeen && S.phase === 'choice') return stageIntro();
+      if (S.phase === 'focus') return stageIntro();
       return S.phase === 'result' ? resultView() : choiceView();
     } catch (e) {
       const id = S && S.cur ? S.cur.id : '未知';
@@ -919,15 +1263,17 @@
     }
   }
   function choiceView() {
-    const ev = engine.byId.get(S.cur.id), b = S.cur.because;
-    show(frame(`${S.cur.notes.map(noteHtml).join('')}<article class="q">${b ? `<p class="because">${icon('echo')}因為你 ${b.age} 歲時在「${esc(b.title)}」選了「${esc(b.choice)}」</p>` : ''}
+    const ev = engine.byId.get(S.cur.id), b = S.cur.because, c = ev.conditions || {};
+    const byFocus = !b && S.focus && (c.flagsAll || []).concat(c.flagsAny || []).includes('focus_' + S.focus.key);
+    show(frame(`${S.cur.notes.map(noteHtml).join('')}<article class="q">${b ? `<p class="because">${icon('echo')}因為你 ${b.age} 歲時在「${esc(b.title)}」選了「${esc(b.choice)}」</p>` : byFocus ? `<p class="because">${icon('echo')}因為你這段日子的重心是「${FOCUS_STAGE[S.focus.stage][S.focus.key]}」</p>` : ''}
       <h1 data-focus>${esc(ev.title)}</h1><p class="lead">${esc(ev.text)}</p></article>
-      <div class="choices">${ev.choices.map((c, i) => engine.isOpen(S, ev, i) ? `<button class="choice" data-pick="${i}"><span>${esc(c.text)}</span>${c.probability && c.probability.length ? '<small>結果不一定</small>' : ''}</button>` : `<div class="choice locked">${icon('lock')}<span>${esc(c.text)}<small>${esc(c.lockedText || '目前的條件還不能選')}</small></span></div>`).join('')}</div>`), 'is-play');
+      <div class="choices">${engine.orderOf(S, ev).map(i => [ev.choices[i], i]).map(([c, i]) => engine.isOpen(S, ev, i) ? `<button class="choice" data-pick="${i}"><span>${esc(c.text)}</span>${c.probability && c.probability.length ? '<small>結果不一定</small>' : ''}</button>` : `<div class="choice locked">${icon('lock')}<span>${esc(c.text)}<small>${esc(engine.lockReason(S, c))}</small></span></div>`).join('')}</div>`), 'is-play');
   }
   function resultView() {
     const o = S.cur.outcome;
     show(frame(`<article class="q done"><p class="picked">${esc(o.title)}：<b>${esc(o.choice)}</b></p><h1 data-focus class="outcome">${esc(o.result)}</h1>
       ${deltaChips(o.delta, o.money, true) || '<p class="small">這次的狀態沒有明顯變化。</p>'}
+      ${accountChips(o.accounts)}${(o.tips || []).map(t => `<p class="hint tip">${esc(t)}</p>`).join('')}
       ${o.saved ? `<p class="hint">你有保險，保險公司分擔了 ${num(o.saved)} 萬元。</p>` : ''}
       ${o.loan ? `<p class="hint">你借了 ${num(o.loan.amount)} 萬元，每年利率 ${o.loan.rate}%，要還 ${o.loan.years} 年，之後每年會自動從收入裡還款。</p>` : ''}
       ${o.chance != null ? `<p class="hint">這件事有一部分是運氣（這個結果的機會大約 ${o.chance}%）${o.helped ? '，而你以前的習慣和狀態也改變了機會。' : '。'}</p>` : ''}
@@ -950,20 +1296,23 @@
     if (n('home_own')) parts.push('買下自己的房子');
     if (n('volunteer')) parts.push('常常當志工');
     if (n('recovered')) parts.push('走過一場大病');
+    if (S.lifeEnd < LAST_AGE) parts.push(`因為身體長期不好，故事在 ${S.age} 歲畫下句點`);
     return `${esc(S.nick)}${parts.join('，')}。`;
   }
   function ending() {
-    const e = endingOf(S), turn = new Set(S.result.turning), loan = loanLeft(S);
+    const e = endingOf(S), turn = new Set(S.result.turning);
     const seen = store.get('endings') || []; if (!seen.includes(e.id)) { seen.push(e.id); store.set('endings', seen); }
     S.reflect = S.reflect || ['', '', '', '']; save();
     show(`<main class="end"><section class="end-top">${sceneSvg(S, e.name, ['stage', 'sunrise'].includes(e.scene) ? e.scene : 'x')}<div class="end-title"><p>${esc(S.nick)} 的人生結局</p><h1 data-focus>${esc(e.name)}</h1></div></section>
       <div class="page"><p class="lead">${lifeLine(S)}</p><p class="lead">${esc(e.text)}</p>
-      <section class="split"><div><h2>最後的狀態</h2>${statBars(S.stats)}</div><div><h2>最後的金錢</h2><p class="bigmoney ${S.money < 0 ? 'debt' : ''}">${S.money < 0 ? '負債 ' : ''}${num(Math.abs(S.money))} <small>萬元</small></p>
-        <p class="small">${loan ? `還有貸款 ${num(loan)} 萬元。` : ''}${has(S, 'home_own') ? '另外有一間自己的房子。' : ''}錢是一種工具，它不能代表人生的分數。</p><p class="small">人生標記</p><p>${Object.keys(S.flags).filter(f => engine.flagNames[f] && !f.startsWith('job_')).map(f => `<span class="flag">${esc(engine.flagNames[f])}</span>`).join('')}</p></div></section>
+      <section class="split"><div><h2>最後的狀態</h2>${statBars(S.stats, {}, S.healthCap)}${stateList(S)}</div><div><h2>最後的金錢</h2>${purse(S)}
+        <p class="small">淨資產是擁有的減掉欠的。錢是一種工具，它不能代表人生的分數。</p><p class="small">人生標記</p><p>${Object.keys(S.flags).filter(f => engine.flagNames[f] && !f.startsWith('job_')).map(f => `<span class="flag">${esc(engine.flagNames[f])}</span>`).join('')}</p></div></section>
+      <section class="codebox"><div><h2>你的結局代碼</h2><p class="small">交給老師，就能看到全班的結果。代碼裡只有結局、狀態和資產的大概範圍，沒有你的名字。</p></div><p class="code" id="result-code">${S.result.code}</p><button class="btn no-print" data-do="copy-code">複製代碼</button></section>
       <section><h2>最重要的轉折點</h2><ol class="turns">${S.result.turning.map(i => S.history[i]).map(h => `<li><b class="at">${h.age} 歲</b><div><b>${esc(h.title)}：${esc(h.choice)}</b><p>${esc(h.result)}</p>${h.echoes ? `<p class="hint">${icon('echo')}這個選擇影響了後來的 ${h.echoes} 件事</p>` : ''}</div></li>`).join('')}</ol></section>
+      ${S.focusLog.length ? `<section><h2>你把時間花在哪裡</h2><ol class="path">${S.focusLog.map(f => `<li>${icon(FOCUS[f.key].stat)}<span class="small">${STAGES[f.stage].name}</span><b>${FOCUS_STAGE[f.stage][f.key]}</b></li>`).join('')}</ol></section>` : ''}
       <section class="no-print"><h2>一生的時間軸</h2>${STAGES.map((st, si) => `<details class="era" ${si === 0 ? 'open' : ''}><summary>${st.name}<span>${S.history.filter(h => h.stage === si).length} 個選擇</span></summary><ol>${S.history.map((h, i) => ({ h, i })).filter(x => x.h.stage === si).map(({ h, i }) => `<li class="${turn.has(i) ? 'star' : ''}"><b class="at">${h.age} 歲</b><span>${turn.has(i) ? icon('star') : ''}${esc(h.title)}</span><span>${esc(h.choice)}</span></li>`).join('')}</ol></details>`).join('')}</section>
       <section><h2>停下來想一想</h2><p class="small">可以和同學討論，也可以寫下來。文字只會留在這台裝置和你的結果卡上，請不要寫真實姓名。</p><div class="reflect">${REFLECT.map((q, i) => `<label for="r${i}">${q}<textarea id="r${i}" data-reflect="${i}" rows="2" maxlength="80">${esc(S.reflect[i])}</textarea></label>`).join('')}</div></section>
-      <div class="row end no-print"><button class="btn" data-do="download">下載結果卡</button><button class="btn" data-do="print">列印</button>${S.mode === 'class' ? '<button class="btn" data-do="same">用相同題目再試一次</button>' : ''}<button class="btn main" data-do="setup">再玩一次</button></div>
+      <div class="row end no-print"><button class="btn" data-do="download">下載結果卡</button><button class="btn" data-do="print">列印</button>${S.classCode ? '<button class="btn" data-do="same">用相同題目再試一次</button>' : ''}<button class="btn main" data-do="setup">再玩一次</button></div>
       <p class="small right no-print" id="note" role="status">你已經遇見 ${seen.length}／${engine.endings.length} 種結局。</p><p class="right no-print"><button class="btn plain" data-do="home">回首頁</button></p></div></main>`, 'is-end');
   }
 
@@ -980,14 +1329,15 @@
       g.fillStyle = '#ffc23c'; g.fillRect(0, 600, W, 150);
       g.fillStyle = '#17414a'; font(30, 1); g.fillText(`${S.nick} 的人生結局`, P, 650); font(64, 1); g.fillText(e.name, P, 722); y = 765;
       para(lifeLine(S).replace(/&#39;|&quot;|&amp;|&lt;|&gt;/g, ''), 28, 1, '#17414a'); para(e.text, 28, 0, '#17414a'); y += 45;
-      const color = { health: '#d9433a', skill: '#2f6fc0', social: '#c2571a', happy: '#b77900', finance: '#2b8a57' };
+      const color = { health: '#d9433a', skill: '#2f6fc0', literacy: '#6a55b8', social: '#c2571a', happy: '#b77900', finance: '#2b8a57' };
       for (const s of STATS) { const v = Math.round(S.stats[s.key]); font(28, 1); g.fillStyle = '#17414a'; g.fillText(s.name, P, y + 26); g.fillStyle = '#e6eeee'; g.fillRect(P + 210, y + 4, 720, 26); g.fillStyle = color[s.key]; g.fillRect(P + 210, y + 4, 7.2 * v, 26); g.fillStyle = '#17414a'; g.fillText(v, P + 960, y + 28); y += 48; }
-      para(`最後的金錢：${S.money < 0 ? '負債 ' : ''}${num(Math.abs(S.money))} 萬元`, 32, 1, '#17414a'); y += 20;
+      const loan = loanLeft(S);
+      para(`淨資產 ${netWorth(S) < 0 ? '−' : ''}${num(Math.abs(netWorth(S)))} 萬元`, 32, 1, '#17414a'); para(`現金 ${num(S.acc.cash)}　存款 ${num(S.acc.save)}　投資 ${num(S.acc.invest)}　負債 ${num(S.acc.debt + loan)}${S.house ? `　房子約 ${num(S.house)}` : ''}（萬元）`, 26, 0, '#17414a'); y += 20;
       para('最重要的轉折點', 34, 1, '#b8391a');
       for (const i of S.result.turning) { const h = S.history[i]; para(`${h.age} 歲　${h.title}：${h.choice}`, 27, 0, '#17414a'); }
       y += 20;
       if (S.reflect.some(Boolean)) { para('我的想法', 34, 1, '#b8391a'); S.reflect.forEach((t, i) => { if (t) { para(REFLECT[i], 25, 1, '#17414a'); para(t.replace(/\n/g, ' '), 27, 0, '#17414a'); } }); y += 20; }
-      para(`《我的人生我選擇》${LENGTHS[S.length].name}${S.mode === 'class' ? '　班級密碼 ' + S.seed : ''}`, 22, 0, '#4c6a70');
+      para(`《我的人生我選擇》${LENGTHS[S.length].name}　結局代碼 ${S.result.code}${S.classCode ? '　班級代碼 ' + S.classCode : ''}`, 22, 0, '#4c6a70');
       return y + 50;
     };
     const go = img => {
@@ -1009,59 +1359,86 @@
     '同一個事件，你和旁邊的同學選了什麼不一樣的選項？各自得到了什麼、放下了什麼？',
     '哪一個小時候的習慣，很多年後又回來影響你？你看到「回音」時有什麼感覺？',
     '有沒有哪一次，你明明很努力，結果卻不如預期？哪些部分是自己能控制的，哪些不是？',
-    '起始卡不一樣，遇到的機會也不一樣。如果同學的資源比較少，學校和社會可以怎麼幫忙？',
-    '結局的錢最多的人，五項狀態也最高嗎？你覺得「過得好」要看哪些事情？',
+    '起始卡不一樣，遇到的機會也不一樣。同一張卡可以怎麼變成優勢？遇到困難時，學校和社會可以怎麼幫忙？',
+    '結局的錢最多的人，六項狀態也最高嗎？你覺得「過得好」要看哪些事情？',
     '遇到詐騙、危險邀約或心情很差時，你可以找誰幫忙？請說出三個人或三支電話。',
     '保險、存款和健康習慣，在哪些事件裡幫了你？沒有準備的時候發生了什麼事？',
     '如果把這學期當成人生的一個小階段，你最想記住的轉折點是什麼？'
   ];
-  const classLink = () => location.href.split('#')[0] + `#len=${setting.length}` + (setting.mode === 'class' ? `&seed=${encodeURIComponent(setting.seed.trim())}` : '&mode=random');
+  const KIND_NAMES = { region: '生活地區', family: '家庭背景', talent: '興趣天賦' };
+  let room = Object.assign({ length: 'standard', cards: { region: '', family: '', talent: '' }, seed: Math.floor(Math.random() * 131072) }, store.get('room'));
+  const roomCode = () => makeClassCode(room.length, room.cards, room.seed);
+  const classLink = () => location.href.split('#')[0] + '#class=' + roomCode().replace('-', '');
+  function roomBox() {
+    const info = readClassCode(roomCode());
+    return `<p class="code">${info.code}</p><p>${LENGTHS[info.length].name}，${KINDS.map(k => `${KIND_NAMES[k]}：<b>${CARDS[k].find(c => c.id === info.cards[k]).name}</b>${info.fixed[k] ? '' : '（由代碼決定）'}`).join('，')}。</p>
+      <div class="row"><button class="btn main" data-do="copy">複製學生連結</button><button class="btn" data-do="new-room">換一組題目</button></div><input id="link" readonly value="${esc(classLink())}" aria-label="學生連結"><p class="small" id="copied" role="status">學生可以打開連結，或在首頁按「輸入班級代碼」。</p>`;
+  }
+  // 彙整全班的結局代碼；只存在這台裝置
+  function summaryBox(text) {
+    const words = String(text || '').toUpperCase().split(/[\s,，、;；]+/).filter(Boolean), good = [], wrong = [];
+    for (const w of words) { const v = readResultCode(w); if (v && engine.endings[v.ending]) good.push(v); else wrong.push(w); }
+    const twice = words.length - new Set(words.map(w => w.replace(/-/g, ''))).size;
+    const bars = (rows, max, unit) => `<ul class="tally">${rows.map(([n, v]) => `<li><span>${esc(n)}</span><i><b style="width:${max ? v / max * 100 : 0}%"></b></i><em>${v}${unit}</em></li>`).join('')}</ul>`;
+    const count = (list, key) => { const m = new Map(); for (const g of list) m.set(g[key], (m.get(g[key]) || 0) + 1); return m; };
+    const ends = [...count(good, 'ending')].sort((a, b) => b[1] - a[1]).map(([i, n]) => [engine.endings[i].name, n]), bands = count(good, 'band');
+    return `${wrong.length ? `<p class="warn">有 ${wrong.length} 組讀不懂，請檢查有沒有打錯：${wrong.slice(0, 8).map(esc).join('、')}</p>` : ''}${twice ? `<p class="small">有 ${twice} 組重複的代碼，也算進去了。</p>` : ''}
+      ${good.length ? `<h3>共 ${good.length} 個人生，走到 ${ends.length} 種結局</h3><div class="split"><div>${bars(ends, ends[0][1], ' 人')}</div><div><h3>平均狀態</h3>${bars(STATS.map(s => [s.name, Math.round(good.reduce((a, g) => a + g.stats[s.key], 0) / good.length)]), 100, '')}<h3>淨資產</h3>${bars(ASSET_BANDS.map((b, i) => [b[1], bands.get(i) || 0]), Math.max(...bands.values()), ' 人')}</div></div><p class="small">狀態是用每 10 分一個區間估算的平均。可以問問全班：錢最多的人，其他狀態也最高嗎？</p>` : wrong.length ? '' : '<p class="small">貼上代碼後，這裡會出現結局分布和平均狀態。</p>'}`;
+  }
   function teacher() {
     const cond = engine.events.filter(hasConditions).length;
     show(`<main class="page teacher"><h1 data-focus>老師討論頁</h1>
-      <section class="no-print"><h2>這堂課的設定</h2>${modeFields()}
-        <p class="field">把這個連結給學生，打開就會套用設定：</p><div class="row"><input id="link" readonly value="${esc(classLink())}" aria-label="班級連結"><button class="btn main" data-do="copy">複製連結</button></div>
-        <p class="small" id="copied" role="status">${setting.mode === 'class' ? '相同密碼的學生會遇到相同的共同事件（約七成）；其餘題目來自每個人自己的選擇，正好可以拿來比較。' : '隨機模式下，每位學生遇到的事件都不同。'}</p></section>
+      <section class="no-print room"><h2>建立班級代碼</h2><p>同一個代碼的學生，起點、共同事件和運氣都相同，只差在各自的選擇。代碼也包含遊玩長度。</p>
+        <div class="fields"><label class="field" for="room-length">遊玩長度<select id="room-length" data-room="length">${Object.entries(LENGTHS).map(([k, l]) => `<option value="${k}" ${room.length === k ? 'selected' : ''}>${l.name}（${l.total} 題，${l.time}）</option>`).join('')}</select></label>
+        ${KINDS.map(k => `<label class="field" for="room-${k}">${KIND_NAMES[k]}<select id="room-${k}" data-room="${k}"><option value="">不指定，由代碼決定</option>${CARDS[k].map(c => `<option value="${c.id}" ${room.cards[k] === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select></label>`).join('')}</div>
+        <div class="ticket" id="room-box">${roomBox()}</div></section>
+      <section class="no-print"><h2>彙整全班結局</h2><label class="field" for="codes">貼上或輸入學生的結局代碼，用空格或換行分開</label><textarea id="codes" rows="4" autocomplete="off" placeholder="例如 ABCDE-FGHJK">${esc(store.get('codes') || '')}</textarea><p class="small">資料只留在這台裝置，不會上傳。</p><div id="summary" aria-live="polite">${summaryBox(store.get('codes'))}</div></section>
       <section><h2>討論問題</h2><ol class="questions">${QUESTIONS.map(q => `<li>${q}</li>`).join('')}</ol></section>
-      <section><h2>一節課可以這樣安排</h2><table class="plan"><tr><td>5 分鐘</td><td>說明這不是考試，沒有標準答案；公布連結或班級密碼。</td></tr><tr><td>15～20 分鐘</td><td>學生玩期末標準版。先玩完的人可以寫反思，或換一種選法再試一次。</td></tr><tr><td>5 分鐘</td><td>兩人一組，比較結局和轉折點。</td></tr><tr><td>10 分鐘</td><td>全班討論上面的兩到三題，最後每人說一個想先培養的習慣。</td></tr></table>
-        <p class="small">有些事件談到生病、家人爭吵、排擠與告別。如果學生不想分享，請讓他安靜地聽就好。求助資源：113 保護專線、165 反詐騙、1925 安心專線、1995 生命線、1980 張老師。</p></section>
-      <section class="no-print"><h2>事件庫</h2><p>目前有 ${engine.events.length} 個事件，其中 ${cond} 個會依過去的選擇或狀態才出現；共有 ${engine.endings.length} 種結局。事件庫版本 ${esc(engine.version)}，遊戲版本 ${GAME_VERSION}。</p>${problemBox()}</section>
+      <section><h2>一節課可以這樣安排</h2><table class="plan"><tr><td>3 分鐘</td><td>說明這不是考試，沒有標準答案；公布班級代碼。</td></tr><tr><td>20 分鐘</td><td>學生玩期末標準版。時間比較緊時，請改用快速版（約 12 分鐘）。</td></tr><tr><td>5 分鐘</td><td>收集結局代碼，看全班的分布；兩人一組比較轉折點。</td></tr><tr><td>10 分鐘</td><td>全班討論上面的兩到三題，最後每人說一個想先培養的習慣。</td></tr></table>
+        <p class="small">有些事件談到生病、家人爭吵、排擠與告別，也有單親、新住民等不同家庭。如果學生不想分享，請讓他安靜地聽就好。求助資源：113 保護專線、165 反詐騙、1925 安心專線、1995 生命線、1980 張老師。</p></section>
+      <section class="no-print"><h2>事件庫</h2><p>目前有 ${engine.events.length} 個事件，其中 ${cond} 個會依過去的選擇或狀態才出現；共有 ${engine.endings.length} 種結局。事件庫版本 ${esc(engine.version)}，遊戲版本 ${GAME_VERSION}。全班要用同一個版本，題目才會相同。</p>${problemBox()}</section>
       <div class="row end no-print"><button class="btn plain" data-do="wipe">清除這台裝置的紀錄</button><button class="btn" data-do="print">列印本頁</button><button class="btn main" data-do="home">回首頁</button></div></main>`);
   }
 
   /* ---------- 操作 ---------- */
+  const copyText = (t, done) => { if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false); };
   const ACTIONS = {
     home() { save(); if (location.hash) history.replaceState(null, '', location.pathname + location.search); home(); },
-    setup, teacher, reload: () => location.reload(),
+    setup: () => setup(), join, teacher, reload: () => location.reload(),
     continue() { S = engine.restore(store.get('save')); if (S) { save(); render(); } else home(); },
     'dice-nick'() { draft.nick = any(NICKS.filter(n => n !== draft.nick)); $('#nick').value = draft.nick; },
+    'join-ok'() {
+      const c = readClassCode($('#code').value);
+      if (!c) { $('#warn').textContent = '這組代碼讀不出來，請檢查有沒有打錯字。'; $('#code').focus(); return; }
+      joinCode = c.code; store.set('class', joinCode); setup(c);
+    },
+    'copy-code'(b) { copyText($('#result-code').textContent, ok => { b.textContent = ok ? '已複製' : '請用選取的方式複製'; }); },
+    'new-room'() { room.seed = Math.floor(Math.random() * 131072); store.set('room', room); $('#room-box').innerHTML = roomBox(); },
     'to-look': () => lookStep(),
     'to-cards'() { draft.nick = draft.nick.trim() || any(NICKS); draft.scroll = false; cardStep(); },
     'draw-cards'() { for (const k in CARDS) draft.cards[k] = any(CARDS[k]).id; draft.scroll = false; cardStep(); const c = $('.card input:checked'); if (c) c.closest('.card').scrollIntoView({ block: 'center' }); },
     'to-mode': modeStep, start: begin,
-    'intro-ok'() { S.cur.introSeen = true; save(); render(); },
     next() { if (engine.next(S)) { save(); render(); } },
     skip() { S.slots.splice(S.i, 1); S.phase = 'result'; S.i--; engine.next(S); save(); render(); },
     download: downloadCard, print: () => window.print(),
-    same() { const o = S; draft = { nick: o.nick, look: o.look, cards: o.cards }; S = engine.newGame({ nick: o.nick, look: o.look, cards: o.cards, length: o.length, mode: o.mode, seed: o.seed }); save(); render(); },
-    copy() {
-      const el = $('#link'), done = ok => { $('#copied').textContent = ok ? '已複製連結。' : '請長按或按 Ctrl＋C 複製上面的連結。'; };
-      el.select(); if (navigator.clipboard) navigator.clipboard.writeText(el.value).then(() => done(true), () => done(false)); else done(false);
-    },
-    wipe(b) { if (b.dataset.sure) { ['save', 'endings', 'settings'].forEach(store.del); S = null; b.textContent = '已清除'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = '再按一次，確定清除'; } }
+    same() { setup(readClassCode(S.classCode)); },
+    copy() { copyText($('#link').value, ok => { $('#copied').textContent = ok ? '已複製連結。' : '請選取上面的連結，再按 Ctrl＋C 複製。'; if (!ok) $('#link').select(); }); },
+    wipe(b) { if (b.dataset.sure) { ['save', 'endings', 'settings', 'class', 'room', 'codes'].forEach(store.del); S = null; joinCode = ''; if ($('#codes')) { $('#codes').value = ''; $('#summary').innerHTML = summaryBox(''); } b.textContent = '已清除'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = '再按一次，確定清除'; } }
   };
   document.addEventListener('click', ev => {
-    const b = ev.target.closest('[data-do],[data-pick]');
+    const b = ev.target.closest('[data-do],[data-pick],[data-focus-key]');
     if (!b || b.disabled || performance.now() < lockUntil) return;
     if (b.dataset.pick != null) {
       if (engine.choose(S, Number(b.dataset.pick))) { save(); render(); }
+    } else if (b.dataset.focusKey) {
+      if (engine.setFocus(S, b.dataset.focusKey)) { save(); render(); }
     } else if (ACTIONS[b.dataset.do]) ACTIONS[b.dataset.do](b);
   });
   document.addEventListener('input', ev => {
     const t = ev.target;
     if (t.id === 'nick') draft.nick = t.value;
     else if (t.dataset.reflect != null) { S.reflect[t.dataset.reflect] = t.value; save(); }
-    else if (t.id === 'seed') { setting.seed = t.value; store.set('settings', setting); if ($('#link')) $('#link').value = classLink(); }
+    else if (t.id === 'codes') { store.set('codes', t.value); $('#summary').innerHTML = summaryBox(t.value); }
   });
   document.addEventListener('change', ev => {
     const t = ev.target;
@@ -1069,10 +1446,10 @@
     else if (t.name && t.name.startsWith('card-')) {
       draft.cards[t.name.slice(5)] = t.value;
       if (Object.values(draft.cards).every(Boolean)) { const n = $('#card-next'); n.disabled = false; n.textContent = '下一步：選遊玩長度'; }
-    } else if (t.name === 'length' || t.name === 'mode') {
-      setting[t.name] = t.value; store.set('settings', setting);
-      $('#seed-box').hidden = setting.mode !== 'class';
-      if ($('#link')) $('#link').value = classLink();
+    } else if (t.name === 'length') { setting.length = t.value; store.set('settings', setting); }
+    else if (t.dataset.room) {
+      if (t.dataset.room === 'length') room.length = t.value; else room.cards[t.dataset.room] = t.value;
+      store.set('room', room); $('#room-box').innerHTML = roomBox();
     }
   });
 
@@ -1080,9 +1457,10 @@
     if (location.hash === '#teacher') return teacher();
     if (location.hash.length > 1) {
       const q = new URLSearchParams(location.hash.slice(1));
-      if (LENGTHS[q.get('len')]) setting.length = q.get('len');
-      if (q.get('seed')) { setting.mode = 'class'; setting.seed = q.get('seed').slice(0, 20); } else if (q.get('mode') === 'random') setting.mode = 'random';
-      store.set('settings', setting);
+      let c = readClassCode(q.get('class'));
+      if (!c && q.get('seed')) c = readClassCode(makeClassCode(LENGTHS[q.get('len')] ? q.get('len') : 'standard', {}, Math.floor(roll(q.get('seed')) * 131072))); // 1.0 版的班級連結
+      if (q.get('class') || q.get('seed')) { joinCode = c ? c.code : String(q.get('class')); if (c) store.set('class', c.code); return join(); }
+      if (LENGTHS[q.get('len')]) { setting.length = q.get('len'); store.set('settings', setting); }
     }
     home();
   }

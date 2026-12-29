@@ -1,7 +1,9 @@
 /*
  * 結局資料。遊戲結束時，先挑出符合 conditions 的結局，再比較分數，分數最高的就是玩家的結局。
- * 分數 = base + 五項狀態 × weights + 擁有的標記加分 bonus
+ * 分數 = base + 六項狀態 × weights + 擁有的標記加分 bonus
  * 所以結局不會只看金錢或學歷。conditions 的寫法和事件一樣；沒有條件的結局是保底。
+ * hard：true 的結局只留給健康低於 25、快樂低於 35 或人際低於 32 的人生；這種時候也不會得到其他結局。
+ * 新結局請加在最後面，不要調動順序，舊的結局代碼才能正確讀取。
  * scene：結局插圖，可用 home、stage、shop、work、mountain、field、sea、class、party、sunrise
  */
 window.GAME_ENDINGS = [
@@ -13,7 +15,7 @@ window.GAME_ENDINGS = [
   {
     id: 'expert', name: '專業達人', scene: 'work',
     conditions: { flagsAny: ['expert_path', 'cert', 'edu_master', 'job_engineer', 'mentor'], stats: { skill: { min: 62 } } },
-    base: 24, weights: { skill: 0.45 }, bonus: { expert_path: 7, cert: 3, edu_master: 5, mentor: 4, self_study: 3, ai_skill: 2 },
+    base: 24, weights: { skill: 0.37, literacy: 0.09 }, bonus: { expert_path: 7, cert: 3, edu_master: 5, mentor: 4, self_study: 3, ai_skill: 2 },
     text: '你把一件事做了很久很久，久到別人遇到難題時，第一個想到的就是你。那些反覆練習的夜晚沒有消失，它們變成了你手上的功夫。'
   },
   {
@@ -48,14 +50,14 @@ window.GAME_ENDINGS = [
   },
   {
     id: 'freedom', name: '安心自由', scene: 'sea',
-    conditions: { flagsAny: ['saving_habit', 'invest_index', 'safety_fund'], stats: { finance: { min: 65 } }, money: { min: 500 } },
+    conditions: { flagsAny: ['saving_habit', 'invest_index', 'safety_fund'], stats: { finance: { min: 65 } }, assets: { min: 500 } },
     base: 34, weights: { finance: 0.3, happy: 0.08 }, bonus: { saving_habit: 3, invest_index: 4, safety_fund: 4, insurance: 2, simple_life: 3 },
     text: '你沒有一夜致富，而是一年一年慢慢存、慢慢學。錢沒有替你買到快樂，但它讓你在重要的時刻，可以說「好」，也可以說「不」。'
   },
   {
     id: 'restart', name: '晚年重新開始', scene: 'class',
     conditions: { flagsAll: ['late_learn'] },
-    base: 41, weights: { skill: 0.14, happy: 0.14 }, bonus: { senior_degree: 12, art_practice: 2, ai_skill: 2, side_hobby: 2, explorer: 2 },
+    base: 41, weights: { skill: 0.1, literacy: 0.05, happy: 0.14 }, bonus: { senior_degree: 12, art_practice: 2, ai_skill: 2, side_hobby: 2, explorer: 2 },
     text: '別人說這個年紀該休息了，你卻背起書包坐進教室。學新東西很慢、很常忘記，但你證明了一件事：開始，沒有截止日期。'
   },
   {
@@ -91,13 +93,23 @@ window.GAME_ENDINGS = [
   {
     id: 'explorer', name: '看過世界的人', scene: 'sea',
     conditions: { flagsAll: ['explorer'] },
-    base: 41, weights: { happy: 0.16, skill: 0.1 }, bonus: { reading_habit: 3, life_story: 5, ai_skill: 2, side_hobby: 2, brave_voice: 2 },
+    base: 41, weights: { happy: 0.16, literacy: 0.1 }, bonus: { reading_habit: 3, life_story: 5, ai_skill: 2, side_hobby: 2, brave_voice: 2 },
     text: '你迷過路、搭錯車，也在陌生的地方被陌生人幫助過。口袋裡的車票都褪色了，你的眼睛卻一直很亮。'
   },
   {
     id: 'slowly', name: '還在路上', scene: 'sunrise',
-    conditions: { stats: { happy: { max: 62 }, health: { max: 36 } } },
-    base: 64, weights: {}, bonus: { asks_help: 2 },
+    hard: true, conditions: {},
+    base: 50, weights: {}, bonus: { asks_help: 2 },
     text: '這一生有些路走得特別辛苦，身體、心情或帳單常常讓你喘不過氣。可是你走到了這裡，也還有人願意坐在你身邊。明天早上，仍然可以做一個小小的、新的選擇。'
+  },
+  {
+    id: 'busy', name: '忙碌的一生', scene: 'work',
+    hard: true, conditions: { assets: { min: 500 } }, base: 60, weights: {}, bonus: { leader: 1 },
+    text: '你存了很多錢，也完成了很多工作。只是身體、心情或身邊的人，常常等不到你有空。帳戶裡的數字很大，屋子裡卻有點安靜。如果可以把時間分成幾份，你想多留一份給誰？'
+  },
+  {
+    id: 'quiet', name: '安靜的窗邊', scene: 'sunrise',
+    hard: true, conditions: { stats: { social: { max: 32 } } }, base: 56, weights: {}, bonus: { isolated: 2 },
+    text: '你習慣一個人撐過很多事，電話也很久沒有響了。窗外有個孩子向你揮手，你也舉起了手。有時候，一句「你好」就是新的開始。'
   }
 ];

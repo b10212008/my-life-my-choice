@@ -46,6 +46,10 @@ for (const ev of good) {
   ]);
   for (const f of used) if (!known.has(f)) add(ev.id, `用到不存在的標記「${f}」（沒有任何事件會新增它，可能打錯字）`);
   for (const o of outcomes(ev)) for (const f of o.flagsAdd || []) if (f.startsWith('job_') && !ctx.GAME_JOBS[f]) add(ev.id, `職業「${f}」不在 GAME_JOBS 裡`);
+  if (ev.milestone !== 'final') ev.choices.forEach((c, i) => { // 每個選項都要有取捨
+    const cost = o => Object.values(o.effects || {}).some(v => v < 0) || o.money < 0 || o.loan || o.relief || o.transfer || Object.entries(o.accounts || {}).some(([k, v]) => (k === 'debt' ? v > 0 : v < 0));
+    if (![c, ...(c.probability || []), ...(c.delayedEffects || [])].some(cost)) warn.push(`${ev.id} 選項${i + 1}「${c.text}」只有好處、沒有代價`);
+  });
   if (ev.text.length > 90) warn.push(`${ev.id} 的內容有 ${ev.text.length} 個字，學生可能讀太久`);
   if (ev.choices.some(c => c.requires && !c.lockedText)) warn.push(`${ev.id} 有選項用了 requires 但沒有 lockedText`);
 }

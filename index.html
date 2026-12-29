@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>我的人生我選擇</title>
+<meta name="claude:search" content="我的人生我選擇：給國小高年級的人生選擇模擬遊戲。替角色取暱稱、抽起始卡，從出生玩到八十五歲，看每個選擇怎麼影響健康、學習、人際、快樂與金錢，最後得到一種結局與反思問題。明亮的台灣風景插畫，另有老師討論頁。Life simulation game in Traditional Chinese.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="給國小高年級的人生選擇遊戲：每個選擇都有取捨，沒有標準答案。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffc23c'/%3E%3Cpath d='M16 28V16M16 17L8 6M16 17l8-11' stroke='%2317414a' stroke-width='4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app"><p style="padding:2rem">載入中……如果一直停在這裡，請確認瀏覽器有開啟 JavaScript。</p></div>
+<script>
+// 記下資料檔的語法錯誤，讓遊戲可以顯示說明，而不是空白畫面
+window.addEventListener('error', function (e) { if (e.message) window.GAME_LOAD_ERROR = e.message + (e.filename ? '（' + e.filename.split('/').pop() + ' 第 ' + e.lineno + ' 行）' : ''); });
+</script>
+<script src="data/events.js"></script>
+<script src="data/endings.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
